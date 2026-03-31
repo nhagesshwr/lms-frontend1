@@ -115,9 +115,9 @@ const CSS = `
     margin-bottom: 24px; background: rgba(0,102,255,0.05);
   }
   .hero h1 {
-    font-size: clamp(3.5rem, 6vw, 5.8rem); font-weight: 800;
-    line-height: 1.05; letter-spacing: -0.04em; margin: 0 auto 24px;
-    max-width: 900px; color: var(--text-dark);
+    font-size: clamp(2rem, 3.5vw, 3.2rem); font-weight: 800;
+    line-height: 1.1; letter-spacing: -0.03em; margin: 0 auto 24px;
+    max-width: 800px; color: var(--text-dark);
   }
   .hero h1 span {
     background: linear-gradient(135deg, #6366f1, #0066ff);
@@ -272,7 +272,7 @@ export default function Landing() {
       {/* Nav */}
       <nav className="nav container">
         <Link href="/" className="nav-logo">
-          <div className="nav-dots" /> Bryte
+          <img src="/arohak-logo.png" alt="Arohak" style={{ height: 36, objectFit: 'contain' }} />
         </Link>
         <div className="nav-links">
           <a href="#">Products</a>
@@ -552,9 +552,7 @@ export default function Landing() {
       <footer className="footer container">
         <div className="ft-grid">
           <div className="ft-col">
-            <div className="nav-logo" style={{ marginBottom: 20 }}>
-              <div className="nav-dots" style={{ width: 16, height: 16, borderRadius: 4 }} /> Bryte
-            </div>
+            <img src="/arohak-logo.png" alt="Arohak" style={{ height: 32, objectFit: 'contain', marginBottom: 20 }} />
           </div>
           <div className="ft-col">
             <h4>Products</h4>

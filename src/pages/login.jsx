@@ -1,10 +1,8 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { useRouter } from 'next/router';
 import { FiMail, FiLock, FiEye, FiEyeOff, FiAlertCircle, FiBookOpen, FiUsers, FiAward, FiTrendingUp } from 'react-icons/fi';
 import { authAPI, getToken, getUser } from '../lib/api';
-import BookArrowAnimation from '../components/BookArrowAnimation';
 
 const FEATURES = [
   { icon: FiBookOpen,   label: 'Structured Courses',    desc: 'Rich video & PDF lessons with quizzes' },
@@ -68,10 +66,7 @@ export default function Login() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   
-  // Cinematic overlay states
-  const [showSuccessOverlay, setShowSuccessOverlay] = useState(false);
-  const [fadeOverlay, setFadeOverlay] = useState(false);
-
+  // Cinematic overlay states — removed
   const [paused, setPaused] = useState(false);
 
   useEffect(() => {
@@ -88,52 +83,35 @@ export default function Login() {
 
   const handle = (e) => setForm(f => ({ ...f, [e.target.name]: e.target.value }));
 
+  const [loginFading, setLoginFading] = useState(false);
+
   const submit = async (e) => {
     e.preventDefault();
     setError('');
     setLoading(true);
     try {
-      await authAPI.login(form);
-      
-      // Trigger cinematic overlay
-      setShowSuccessOverlay(true);
-      setTimeout(() => {
-        setFadeOverlay(true);
-        setTimeout(() => {
-          router.push('/');
-        }, 600); // fade out
-      }, 1800); // show animation for 1.8s
-      
+      const res = await authAPI.login(form);
+      const role = res?.role || getUser()?.role;
+      const dest =
+        role === 'super_admin' ? '/superadmin/overview'
+        : role === 'hr_admin' || role === 'manager' ? '/dashboard'
+        : '/employee/dashboard';
+      // Fade out login page, then navigate
+      setLoginFading(true);
+      setTimeout(() => router.replace(dest), 400);
     } catch (err) {
       setError(err.message || 'Invalid credentials. Please try again.');
       setLoading(false);
     }
   };
 
-  if (checking) return null; // avoid flash of login UI while checking auth
+  if (checking) return null;
 
   return (
-    <>
-      {showSuccessOverlay && (
-        <div className={`login-success-overlay ${fadeOverlay ? 'fade-out' : 'fade-in'}`}>
-          <div className="lso-content">
-             <div className="lso-icon-wrap animate-0">
-               <BookArrowAnimation />
-             </div>
-             <div className="lso-logo-wrap animate-1">
-                <Image src="/arohak-logo.png" alt="Arohak Logo" width={240} height={75} style={{ objectFit: 'contain' }} priority />
-             </div>
-             <h2 className="lso-title animate-2">Welcome to Bryte</h2>
-             <h3 className="lso-title-sub animate-3">A learning management system</h3>
-             <p className="lso-subtitle animate-4">product by arohak</p>
-          </div>
-        </div>
-      )}
-
-      {!showSuccessOverlay && (
-        <div className="auth-page">
+    <div style={{ opacity: loginFading ? 0 : 1, transition: 'opacity 0.4s ease' }}>
+      <div className="auth-page">
           <div className="auth-top-logo">
-            <Image src="/arohak-logo.png" alt="Arohak Logo" width={150} height={45} style={{ objectFit: 'contain' }} priority />
+            <img src="/arohak-logo.png" alt="Bryte Logo" style={{ height: 45, objectFit: 'contain' }} />
           </div>
 
           <div className="auth-left">
@@ -253,7 +231,6 @@ export default function Login() {
             </div>
           </div>
         </div>
-      )}
 
       {showForgot && (
         <div className="modal-overlay">
@@ -296,6 +273,6 @@ export default function Login() {
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }

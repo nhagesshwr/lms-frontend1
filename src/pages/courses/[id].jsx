@@ -4,7 +4,7 @@ import {
   FiArrowLeft, FiBookOpen, FiClock, FiEdit2, FiTrash2,
   FiPlus, FiUploadCloud, FiFilm, FiFileText, FiEye,
   FiCheckCircle, FiPlay, FiHelpCircle, FiLock, FiUsers,
-  FiSearch, FiX, FiCheck, FiClipboard, FiAward, FiSend
+  FiSearch, FiX, FiCheck, FiClipboard, FiAward, FiSend, FiImage
 } from 'react-icons/fi';
 import {
   getToken, getUser, coursesAPI, lessonsAPI, filesAPI,
@@ -52,6 +52,8 @@ export default function CourseDetail() {
   const [showEdit, setShowEdit] = useState(false);
   const [editForm, setEditForm] = useState({ title: '', description: '', thumbnail_url: '' });
   const [savingE, setSavingE] = useState(false);
+  const [thumbFile, setThumbFile] = useState(null);
+  const [thumbPreview, setThumbPreview] = useState(null);
   const [viewLesson, setViewLesson] = useState(null);
   const [viewFile, setViewFile] = useState(null);
   const [loadingFile, setLoadingFile] = useState(false);
@@ -339,6 +341,7 @@ export default function CourseDetail() {
       const data = await coursesAPI.getById(id);
       setCourse(data);
       setEditForm({ title: data.title, description: data.description || '', thumbnail_url: data.thumbnail_url || '', category: data.category || '' });
+      setThumbPreview(data.thumbnail_url || null);
       
       const u = getUser();
       if (u && u.role === 'employee') {
@@ -594,7 +597,24 @@ export default function CourseDetail() {
 
   const saveEdit = async (e) => {
     e.preventDefault(); setSavingE(true);
-    try { await coursesAPI.update(id, editForm); showToast('Course updated!'); setShowEdit(false); loadCourse(); }
+    try { 
+      await coursesAPI.update(id, editForm);
+      if (thumbFile) {
+        try {
+          const fd = new FormData();
+          fd.append('file', thumbFile);
+          await fetch(`http://localhost:8000/api/courses/${id}/upload-thumbnail`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${getToken()}` },
+            body: fd
+          });
+        } catch {}
+      }
+      showToast('Course updated!'); 
+      setShowEdit(false); 
+      setThumbFile(null);
+      loadCourse(); 
+    }
     catch (err) { showToast(err.message, 'error'); } finally { setSavingE(false); }
   };
 
@@ -629,11 +649,6 @@ export default function CourseDetail() {
             hasCert
               ? <button className="btn btn-success" style={{ borderRadius: 40, padding: '10px 22px' }} onClick={() => router.push('/employee/certificates')}><FiAward size={16} /> View Certificate</button>
               : <button className="btn btn-primary" style={{ borderRadius: 40, padding: '10px 22px' }} onClick={handleGenerateCert} disabled={isGeneratingCert}><FiAward size={16} /> {isGeneratingCert ? 'Generating...' : 'Get Certificate'}</button>
-          )}
-          {canManage && (
-            <div style={{ display: 'flex', gap: 8 }}>
-              <Button variant="secondary" size="sm" icon={<FiEdit2 size={13} />} onClick={() => setShowEdit(true)}>Edit</Button>
-            </div>
           )}
         </div>
       </div>
@@ -701,20 +716,88 @@ export default function CourseDetail() {
                   <p style={{ fontSize: '0.72rem', color: 'var(--text-dim)', textAlign: 'center', marginBottom: 10 }}>
                     {course.is_published ? 'Unpublish to reorder lessons.' : 'Drag & drop to reorder.'}
                   </p>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6 }}>
-                    <button className="btn btn-primary btn-sm" onClick={openAdd} disabled={course.is_published} style={{ justifyContent: 'center' }}><FiPlus size={13} /> {course.is_published ? 'Locked' : 'Lesson'}</button>
-                    <button className="btn btn-secondary btn-sm" onClick={() => { setQForm({ lesson_id: sorted.length ? sorted[0].id : '', title: 'Knowledge Check', pass_score: 70, questions: [{ text: '', options: ['', '', '', ''], correct_index: 0 }] }); setShowAddQuiz(true); }} disabled={course.is_published || sorted.length === 0} style={{ justifyContent: 'center' }}><FiHelpCircle size={13} /> Quiz</button>
-                    <button className="btn btn-secondary btn-sm" onClick={() => { setAForm({ title: '', description: '', points: 100, assignment_type: 'exercise', due_date: '' }); setAFile(null); setShowAddAssig(true); }} disabled={course.is_published} style={{ justifyContent: 'center' }}><FiClipboard size={13} /> Assignment</button>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between' }}>
+                    <button className="btn btn-primary" onClick={openAdd} disabled={course.is_published} style={{ flex: '1 1 auto', borderRadius: 30, padding: '8px 14px', justifyContent: 'center' }}>
+                      <FiPlus size={14} /> {course.is_published ? 'Locked' : 'Lesson'}
+                    </button>
+                    <button className="btn btn-secondary" onClick={() => { setQForm({ lesson_id: sorted.length ? sorted[0].id : '', title: 'Knowledge Check', pass_score: 70, questions: [{ text: '', options: ['', '', '', ''], correct_index: 0 }] }); setShowAddQuiz(true); }} disabled={course.is_published || sorted.length === 0} style={{ flex: '1 1 auto', borderRadius: 30, padding: '8px 14px', justifyContent: 'center' }}>
+                      <FiHelpCircle size={14} /> Quiz
+                    </button>
+                    <button className="btn btn-secondary" onClick={() => { setAForm({ title: '', description: '', points: 100, assignment_type: 'exercise', due_date: '' }); setAFile(null); setShowAddAssig(true); }} disabled={course.is_published} style={{ flex: '1 1 auto', borderRadius: 30, padding: '8px 14px', justifyContent: 'center' }}>
+                      <FiClipboard size={14} /> Assignment
+                    </button>
                   </div>
                 </div>
               </div>
               <div className="lesson-viewer-panel">
                 {!viewLesson
                   ? <div className="viewer-placeholder"><FiPlay size={44} color="var(--text-dim)" /><h3>Select a lesson to review</h3><p>Select a lesson on the left to review content or answer doubts.</p></div>
-                  : <>
-                      <div className="viewer-header"><h2 className="viewer-title">{viewLesson.title} — Review</h2></div>
+                  : <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', width: '100%', maxWidth: '900px', margin: '0 auto' }}>
+                      <div className="viewer-header" style={{ marginBottom: 0 }}>
+                        <h2 className="viewer-title">{viewLesson.title} — Review</h2>
+                      </div>
+
+                      {/* Uploaded Video Section */}
+                      <div className="card" style={{ padding: 20 }}>
+                        <h3 style={{ marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8, fontSize: '1.05rem', color: 'var(--text)' }}>
+                          <FiFilm color="var(--brand)" /> Lesson Video Content
+                        </h3>
+                        {loadingFile ? (
+                           <Loading size="sm" />
+                        ) : viewFile?.video_url ? (
+                           <video controls src={viewFile.video_url} style={{ width: '100%', borderRadius: 12, maxHeight: 450, background: '#000', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }} />
+                        ) : (
+                           <div style={{ padding: '30px', textAlign: 'center', background: 'var(--bg-soft)', borderRadius: 10, border: '1px dashed var(--border)' }}>
+                             <FiFilm size={30} style={{ opacity: 0.3, marginBottom: 10 }} />
+                             <p style={{ color: 'var(--text-dim)', fontSize: '0.9rem', margin: 0 }}>No video uploaded for this lesson.</p>
+                           </div>
+                        )}
+                      </div>
+
+                      {/* Uploaded PDF Section */}
+                      {(!loadingFile && viewFile?.pdf_url) && (
+                        <div className="card" style={{ padding: 20 }}>
+                          <h3 style={{ marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8, fontSize: '1.05rem', color: 'var(--text)' }}>
+                            <FiFileText color="var(--orange)" /> Attached Reading Material
+                          </h3>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', background: 'var(--bg-soft)', borderRadius: 8, border: '1px solid var(--border)' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                               <div style={{ padding: 8, background: '#fff', borderRadius: 6, boxShadow: '0 1px 3px rgba(0,0,0,0.1)' }}><FiFileText size={20} color="var(--orange)" /></div>
+                               <div>
+                                 <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{viewLesson.title} Document.pdf</div>
+                                 <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>PDF Document</div>
+                               </div>
+                            </div>
+                            <a href={viewFile.pdf_url} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm" style={{ display: 'inline-flex', gap: 6, alignItems: 'center', borderRadius: 20 }}>
+                               <FiEye size={14} /> View
+                            </a>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Quiz Section */}
+                      {(!loadingFile && quiz) && (
+                        <div className="card" style={{ padding: 20 }}>
+                          <h3 style={{ marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8, fontSize: '1.05rem', color: 'var(--text)' }}>
+                            <FiHelpCircle color="var(--teal)" /> Lesson Quiz
+                          </h3>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', background: 'var(--bg-soft)', borderRadius: 8, border: '1px solid var(--border)' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                               <div style={{ padding: 8, background: '#fff', borderRadius: 6, boxShadow: '0 1px 3px rgba(0,0,0,0.1)' }}><FiHelpCircle size={20} color="var(--teal)" /></div>
+                               <div>
+                                 <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{quiz.title || 'Knowledge Check'}</div>
+                                 <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{quiz.questions?.length} Questions • Passing: {quiz.pass_score}%</div>
+                               </div>
+                            </div>
+                            <button className="btn btn-secondary btn-sm" disabled style={{ opacity: 0.6, borderRadius: 20 }}>
+                              Preview Only
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
                       <DoubtSection lessonId={viewLesson.id} user={user} showToast={showToast} />
-                    </>
+                    </div>
                 }
               </div>
             </div>
@@ -1058,7 +1141,33 @@ export default function CourseDetail() {
         <form id="edit-course-form" onSubmit={saveEdit}>
           <FormField label="Title"><Input value={editForm.title} onChange={e => setEditForm(f => ({...f, title: e.target.value}))} required /></FormField>
           <FormField label="Description"><Textarea value={editForm.description} onChange={e => setEditForm(f => ({...f, description: e.target.value}))} /></FormField>
-          <FormField label="Thumbnail URL"><Input value={editForm.thumbnail_url} onChange={e => setEditForm(f => ({...f, thumbnail_url: e.target.value}))} placeholder="https://…" /></FormField>
+          <FormField label="Thumbnail Image">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {thumbPreview && (
+                <div style={{ position: 'relative', width: '100%', height: 140, borderRadius: 10, overflow: 'hidden', border: '1px solid var(--border)' }}>
+                  <img src={thumbPreview} alt="Preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  <button type="button" onClick={() => { setThumbFile(null); setThumbPreview(null); setEditForm(f => ({...f, thumbnail_url: ''})); }}
+                    style={{ position: 'absolute', top: 6, right: 6, background: 'rgba(0,0,0,0.55)', color: '#fff', border: 'none', borderRadius: '50%', width: 26, height: 26, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14 }}
+                  ><FiX size={14} /></button>
+                </div>
+              )}
+              <label style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', border: '1.5px dashed var(--border)', borderRadius: 10, cursor: 'pointer', background: 'var(--bg-soft)', transition: '0.2s' }}
+                onMouseEnter={e => e.currentTarget.style.borderColor = 'var(--brand)'}
+                onMouseLeave={e => e.currentTarget.style.borderColor = 'var(--border)'}
+              >
+                <span style={{ fontSize: '1.4rem', display: 'flex', alignItems: 'center' }}><FiImage size={22} color="var(--text-dim)" /></span>
+                <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 500 }}>
+                  {thumbFile ? thumbFile.name : 'Click to upload image (JPG, PNG, WebP · max 5MB)'}
+                </span>
+                <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" style={{ display: 'none' }}
+                  onChange={e => {
+                    const f = e.target.files?.[0];
+                    if (f) { setThumbFile(f); setThumbPreview(URL.createObjectURL(f)); }
+                  }}
+                />
+              </label>
+            </div>
+          </FormField>
           <FormField label="Category">
             <Select value={editForm.category || ''} onChange={e => setEditForm(f => ({...f, category: e.target.value}))}>
               <option value="">— Select Category —</option>

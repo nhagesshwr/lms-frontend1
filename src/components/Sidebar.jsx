@@ -82,8 +82,8 @@ export function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose }) {
   return (
     <aside className={`sb ${collapsed ? 'sb-collapsed' : ''} ${mobileOpen ? 'mobile-open' : ''}`}>
       <div className="sb-header">
-        {!collapsed && <div className="sb-logo"><img src="/bryte.png" alt="Bryte" className="sb-logo-img" /></div>}
-        {collapsed  && <div className="sb-logo-icon"><img src="/bryte.png" alt="Bryte" className="sb-logo-icon-img" /></div>}
+        {!collapsed && <div className="sb-logo"><img src="/logo.svg" alt="Bryte" className="sb-logo-img" /></div>}
+        {collapsed  && <div className="sb-logo-icon"><img src="/logo.svg" alt="Bryte" className="sb-logo-icon-img" /></div>}
         <button className="sb-collapse-btn" onClick={onToggle || onMobileClose} title={collapsed ? 'Expand' : 'Collapse'}>
           {collapsed ? <FiChevronRight size={15} /> : <FiChevronLeft size={15} />}
         </button>

@@ -14,7 +14,7 @@
   flex-direction: column;
   z-index: 100;
   transition: width 0.26s cubic-bezier(0.4, 0, 0.2, 1);
-  overflow: hidden;
+  overflow: visible;
   box-shadow: 2px 0 16px rgba(13, 17, 23, 0.04);
 }
 .sb-collapsed { width: var(--sidebar-collapsed-w); }
@@ -23,17 +23,22 @@
 .sb-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 20px 16px 16px;
-  min-height: 68px;
+  justify-content: center;
+  padding: 14px 16px 12px;
+  min-height: 64px;
   flex-shrink: 0;
+  position: relative;
 }
 .sb-logo {
   display: flex;
   align-items: center;
-  flex: 1;
-  overflow: hidden;
+  justify-content: center;
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
 }
+.sb-logo img { pointer-events: auto; }
 .sb-logo-img {
   height: 36px;
   width: auto;
@@ -47,14 +52,18 @@
   flex: 1;
 }
 .sb-logo-icon-img {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   object-fit: contain;
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
-/* Collapse button — pill style like reference */
+/* Collapse button — fixed to right edge of sidebar */
 .sb-collapse-btn {
+  position: absolute;
+  right: -14px;
+  top: 50%;
+  transform: translateY(-50%);
   width: 28px;
   height: 28px;
   border-radius: 50%;
@@ -67,7 +76,8 @@
   cursor: pointer;
   flex-shrink: 0;
   transition: all 0.18s ease;
-  box-shadow: 0 1px 4px rgba(13,17,23,0.06);
+  box-shadow: 0 1px 6px rgba(13,17,23,0.10);
+  z-index: 101;
 }
 .sb-collapse-btn:hover {
   background: var(--brand-bg);
@@ -79,6 +89,7 @@
 .sb-nav {
   flex: 1;
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 4px 10px 8px;
   display: flex;
   flex-direction: column;
@@ -333,6 +344,7 @@
     transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
     z-index: 200;
     width: var(--sidebar-w) !important;
+    overflow: hidden;
   }
   .sb.mobile-open { transform: translateX(0); }
 }
