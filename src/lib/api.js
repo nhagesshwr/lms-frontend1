@@ -190,26 +190,31 @@ async function request(endpoint, options = {}) {
 }
 
 // ─── File upload (multipart) ──────────────────────────────────────────────────
+// Uploads go DIRECTLY to the backend — bypasses Vercel's 4.5MB serverless limit
+const UPLOAD_BASE = typeof window !== 'undefined'
+  ? (process.env.NEXT_PUBLIC_BACKEND_URL || 'https://lms-backend-production-e985.up.railway.app')
+  : (process.env.BACKEND_URL || 'https://lms-backend-production-e985.up.railway.app');
+
 async function uploadFile(lessonId, type, file) {
-  const token   = getToken();
+  const token = getToken();
   const headers = {};
   if (token) headers['Authorization'] = `Bearer ${token}`;
 
   const fd = new FormData();
   fd.append('file', file);
 
+  let endpoint;
+  if (type === 'video')      endpoint = `/lessons/${lessonId}/upload-video`;
+  else if (type === 'pdf')   endpoint = `/lessons/${lessonId}/upload-pdf`;
+  else                       endpoint = `/assignments/${lessonId}/document`;
+
   let res;
   try {
-    let endpoint;
-    if (type === 'video') endpoint = `/api/upload/${lessonId}/video`;
-    else if (type === 'pdf') endpoint = `/api/upload/${lessonId}/pdf`;
-    else endpoint = `/api/lessons/assignments/${lessonId}/document`; // assignment docs go via main proxy (small files)
-
-    res = await fetch(endpoint, {
+    res = await fetch(`${UPLOAD_BASE}${endpoint}`, {
       method: 'POST',
       headers,
       body: fd,
-      signal: AbortSignal.timeout(180_000),
+      signal: AbortSignal.timeout(300_000), // 5 min for large videos
     });
   } catch (err) {
     throw new Error(`Upload failed: ${err.message}`);
