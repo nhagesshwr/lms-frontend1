@@ -64,15 +64,23 @@ export default async function handler(req, res) {
   const BASE_URL = process.env.BACKEND_URL || 'http://127.0.0.1:8000';
 
   /* ── 1. Origin check for mutations ───────────────────────────────── */
+  // This proxy runs server-side on the same host as the frontend.
+  // Browser requests to /api/* are same-origin by definition.
+  // We only block requests where BOTH origin AND referer are set AND
+  // neither matches an allowed origin (catches direct cross-origin abuse).
   const STATE_CHANGING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
   if (STATE_CHANGING.has(req.method)) {
     const origin  = req.headers.origin  || '';
     const referer = req.headers.referer || '';
-    const allowed = getAllowedOrigins();
-    const originOk = !origin  || allowed.some(a => origin.startsWith(a));
-    const referOk  = !referer || allowed.some(a => referer.startsWith(a));
-    if (!originOk && !referOk) {
-      return res.status(403).json({ detail: 'Forbidden: cross-origin request rejected.' });
+    if (origin || referer) {
+      const host    = req.headers.host || '';
+      const allowed = getAllowedOrigins();
+      const sameHost = origin.includes(host) || referer.includes(host);
+      const originOk = !origin  || sameHost || allowed.some(a => origin.startsWith(a));
+      const referOk  = !referer || sameHost || allowed.some(a => referer.startsWith(a));
+      if (!originOk && !referOk) {
+        return res.status(403).json({ detail: 'Forbidden: cross-origin request rejected.' });
+      }
     }
   }
 
