@@ -6,7 +6,7 @@ import {
   FiChevronLeft, FiChevronRight,
   FiAward, FiActivity,
   FiCompass, FiBarChart2, FiClipboard, FiVideo,
-  FiTrendingUp, FiRadio, FiSettings, FiZap, FiShield,
+  FiRadio, FiSettings, FiZap, FiShield,
   FiHelpCircle, FiLogOut,
 } from 'react-icons/fi';
 import { getUser, authAPI } from '../lib/api';
@@ -20,10 +20,9 @@ const employeeNav = {
     { href: '/employee/assignments',  Icon: FiClipboard,  label: 'Assignments'  },
     { href: '/employee/live-classes', Icon: FiVideo,      label: 'Live Classes' },
     { href: '/employee/explore',      Icon: FiCompass,    label: 'Explore'      },
-    { href: '/employee/leaderboard',  Icon: FiTrendingUp, label: 'Leaderboard'  },
     { href: '/employee/certificates', Icon: FiAward,      label: 'Certificates' },
-    { href: '/employee/study-groups', Icon: FiUsers,      label: 'Study Groups' },
     { href: '/employee/progress',     Icon: FiBarChart2,  label: 'Progress'     },
+    // Leaderboard & Study Groups hidden — backend not ready
   ],
 };
 
