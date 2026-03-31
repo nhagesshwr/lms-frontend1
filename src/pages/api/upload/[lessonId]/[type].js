@@ -10,8 +10,8 @@ import fs from 'fs';
 import path from 'path';
 import os from 'os';
 
-const BASE_URL   = 'https://lms-backend-22qp.onrender.com';
-const TIMEOUT_MS = 120_000;
+const BASE_URL   = process.env.BACKEND_URL || 'https://lms-backend-production-e985.up.railway.app';
+const TIMEOUT_MS = 180_000;
 
 export const config = {
   api: {
@@ -25,7 +25,7 @@ function parseForm(req) {
     const form = formidable({
       uploadDir: os.tmpdir(),
       keepExtensions: true,
-      maxFileSize: 55 * 1024 * 1024,
+      maxFileSize: 500 * 1024 * 1024, // 500MB
     });
     form.parse(req, (err, fields, files) => {
       if (err) reject(err);

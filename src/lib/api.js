@@ -200,15 +200,16 @@ async function uploadFile(lessonId, type, file) {
 
   let res;
   try {
-    let endpoint = `/lessons/${lessonId}/upload-pdf`;
-    if (type === 'video') endpoint = `/lessons/${lessonId}/upload-video`;
-    else if (type === 'assignment') endpoint = `/lessons/assignments/${lessonId}/document`;
+    let endpoint;
+    if (type === 'video') endpoint = `/api/upload/${lessonId}/video`;
+    else if (type === 'pdf') endpoint = `/api/upload/${lessonId}/pdf`;
+    else endpoint = `/api/lessons/assignments/${lessonId}/document`; // assignment docs go via main proxy (small files)
 
-    res = await fetch(`${API_BASE}${endpoint}`, {
+    res = await fetch(endpoint, {
       method: 'POST',
       headers,
       body: fd,
-      signal: AbortSignal.timeout(120_000),
+      signal: AbortSignal.timeout(180_000),
     });
   } catch (err) {
     throw new Error(`Upload failed: ${err.message}`);
