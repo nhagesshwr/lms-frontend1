@@ -147,7 +147,7 @@ export default function Departments() {
                 <div key={dept.id} className="dept-card">
                   <div className="dept-card-header">
                     <div className="dept-icon">
-                      {dept.name?.[0]?.toUpperCase()}
+                      <FiLayers size={18} />
                     </div>
                     {canManage && (
                       <div style={{ marginLeft: 'auto' }} onClick={e => e.stopPropagation()}>

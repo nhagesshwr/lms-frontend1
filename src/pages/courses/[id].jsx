@@ -86,11 +86,18 @@ export default function CourseDetail() {
   const [isGeneratingCert, setIsGeneratingCert] = useState(false);
   const [progPct, setProgPct] = useState(0);
 
-  // Load persisted enroll request state on mount
+  // Load persisted enroll request state on mount — also check backend
   useEffect(() => {
     if (typeof window !== 'undefined' && id) {
       const key = `enroll_req_${id}_${getUser()?.id || getUser()?.name}`;
       if (localStorage.getItem(key) === 'pending') setEnrollRequestSent(true);
+      // Also check backend for pending request
+      enrollmentsAPI.getMyRequests().then(reqs => {
+        if (Array.isArray(reqs)) {
+          const match = reqs.find(r => String(r.course_id) === String(id));
+          if (match?.status === 'pending') setEnrollRequestSent(true);
+        }
+      }).catch(() => {});
     }
   }, [id]);
 
@@ -364,40 +371,18 @@ export default function CourseDetail() {
   const handleEnroll = async () => {
     setEnrolling(true);
     try {
-      // Fetch all super_admin + hr_admin users
-      const admins = await employeesAPI.getAdmins().catch(() => []);
-      if (!admins || admins.length === 0) {
-        showToast('No admins found to notify. Please contact your HR team.', 'error');
-        setEnrolling(false);
-        return;
-      }
-
-      const u = getUser();
-      const courseName = course?.title || `Course #${id}`;
-      const message = `Enrollment Request\n\nEmployee "${u?.name || 'An employee'}" has requested to be enrolled in the course: "${courseName}".\n\nPlease review and assign/enroll them at your earliest convenience.`;
-
-      // Send message to every admin
-      let sent = 0;
-      for (const admin of admins) {
-        try {
-          await messagesAPI.send(admin.id, message);
-          sent++;
-        } catch (e) {
-          // skip if this admin send fails
-        }
-      }
-
-      if (sent > 0) {
-        // Persist request so page refresh keeps the state
-        const key = `enroll_req_${id}_${u?.id || u?.name}`;
-        localStorage.setItem(key, 'pending');
-        setEnrollRequestSent(true);
-        showToast(`Enrollment request sent to ${sent} admin${sent > 1 ? 's' : ''}! They will enroll you shortly.`);
-      } else {
-        showToast('Could not reach any admins. Please try again.', 'error');
-      }
+      await enrollmentsAPI.requestEnrollment(parseInt(id));
+      const key = `enroll_req_${id}_${getUser()?.id || getUser()?.name}`;
+      localStorage.setItem(key, 'pending');
+      setEnrollRequestSent(true);
+      showToast('Enrollment request sent! An admin will approve it shortly.');
     } catch (err) {
-      showToast(err.message || 'Error sending enrollment request', 'error');
+      // If already requested, just show the pending state
+      if (err.message?.includes('already pending') || err.message?.includes('Already enrolled')) {
+        setEnrollRequestSent(true);
+      } else {
+        showToast(err.message || 'Error sending enrollment request', 'error');
+      }
     } finally {
       setEnrolling(false);
     }
@@ -835,9 +820,9 @@ export default function CourseDetail() {
                           border: isActive ? '2.5px solid var(--brand)' : '2.5px solid transparent',
                           transition: 'border-color 0.15s',
                         }}>
-                          <span style={{ fontSize: '2.2rem', fontWeight: 800, color: `hsl(${(lesson.id * 67) % 360},55%,45%)`, opacity: 0.7 }}>
-                            {lesson.title?.[0]?.toUpperCase()}
-                          </span>
+                          <div style={{ color: `hsl(${(lesson.id * 67) % 360},55%,45%)`, opacity: 0.8, display: 'flex' }}>
+                            {lesson.duration_minutes ? <FiFilm size={34} /> : <FiBookOpen size={34} />}
+                          </div>
                           {/* Play / done badge top-right */}
                           <div style={{
                             position: 'absolute', top: 7, right: 7,

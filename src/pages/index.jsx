@@ -1,183 +1,259 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect } from 'react';
 import { useRouter } from 'next/router';
-import { getToken, getUser } from '../lib/api';
+import Link from 'next/link';
 import {
-  FiClipboard, FiTrendingDown, FiClock, FiLink,
-  FiBook, FiVideo, FiBarChart2, FiAward,
-  FiShield, FiEdit, FiRadio, FiActivity,
-  FiBell, FiMessageSquare, FiUsers, FiCloud,
-  FiZap, FiCheckCircle, FiGlobe, FiCode,
-  FiDatabase, FiServer, FiArrowRight, FiArrowLeft,
+  FiArrowRight, FiCheckCircle, FiCode, FiLayers,
+  FiZap, FiGlobe, FiShield, FiBarChart2, FiPlayCircle,
+  FiTerminal, FiCpu, FiCloud
 } from 'react-icons/fi';
+import { getToken, getUser } from '../lib/api';
 
-export async function getServerSideProps({ res }) {
-  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-  return { props: {} };
-}
-
-// ── Slide data (icons as component references) ────────────────────────────────
-const slides = [
-  { id: 1, type: 'cover', title: 'Bryte', subtitle: 'Enterprise Learning Management System', tagline: 'Upskill your team. Faster than ever.', meta: 'Arohak Technologies · 2026' },
-  {
-    id: 2, type: 'problem', label: 'The Problem', title: 'Traditional training is broken',
-    points: [
-      { Icon: FiClipboard,    text: 'Scattered content across emails, drives and spreadsheets' },
-      { Icon: FiTrendingDown, text: 'No visibility into employee learning progress' },
-      { Icon: FiClock,        text: 'Manual tracking wastes HR time and resources' },
-      { Icon: FiLink,         text: 'Disconnected tools with no unified workflow' },
-    ],
-  },
-  {
-    id: 3, type: 'solution', label: 'Our Solution', title: 'One platform for all your learning needs',
-    desc: 'Bryte LMS brings structured courses, live sessions, progress tracking and team management into a single, seamless platform.',
-    cards: [
-      { Icon: FiBook,       title: 'Structured Courses',  desc: 'Videos, PDFs, quizzes and lessons in one place' },
-      { Icon: FiVideo,      title: 'Live Classes',        desc: 'Zoom, Meet & Teams integration built-in' },
-      { Icon: FiBarChart2,  title: 'Progress Tracking',   desc: 'Real-time dashboards and completion reports' },
-      { Icon: FiAward,      title: 'Certificates',        desc: 'Auto-issued on course completion' },
-    ],
-  },
-  {
-    id: 4, type: 'features', label: 'Key Features', title: 'Everything your organisation needs',
-    features: [
-      { Icon: FiShield,      title: 'Role-Based Access',  desc: 'Super Admin, HR Admin, Manager, Employee — each with tailored permissions' },
-      { Icon: FiEdit,        title: 'Course Builder',     desc: 'Create courses with lessons, upload videos & PDFs, add quizzes' },
-      { Icon: FiRadio,       title: 'Live Sessions',      desc: 'Schedule live classes with audience targeting — all employees, by course or selected' },
-      { Icon: FiActivity,    title: 'Analytics',          desc: 'Track enrollments, completions, leaderboards and activity logs' },
-      { Icon: FiBell,        title: 'Notifications',      desc: 'Real-time alerts via WebSocket for new courses, classes and role changes' },
-      { Icon: FiMessageSquare, title: 'Messaging',        desc: 'Built-in chat between employees and admins' },
-    ],
-  },
-  {
-    id: 5, type: 'roles', label: 'User Roles', title: 'Built for every stakeholder',
-    roles: [
-      { Icon: FiShield,       name: 'Super Admin', color: '#6366f1', points: ['Full platform control', 'Manage all users & roles', 'Create departments', 'View all analytics'] },
-      { Icon: FiUsers,        name: 'HR Admin',    color: '#0891b2', points: ['Create & publish courses', 'Manage employees', 'Assign learning paths', 'Schedule live classes'] },
-      { Icon: FiCode,         name: 'Manager',     color: '#059669', points: ['View team progress', 'Assign courses to team', 'Monitor department KPIs', 'Access live sessions'] },
-      { Icon: FiAward,        name: 'Employee',    color: '#f59e0b', points: ['Explore & enroll in courses', 'Attend live classes', 'Track personal progress', 'Earn certificates'] },
-    ],
-  },
-  {
-    id: 6, type: 'tech', label: 'Tech Stack', title: 'Modern, scalable architecture',
-    stack: [
-      { layer: 'Frontend',       color: '#6366f1', Icon: FiGlobe,    items: ['Next.js 16', 'React 19', 'CSS3 (custom design system)', 'React Icons'] },
-      { layer: 'Backend',        color: '#0891b2', Icon: FiServer,   items: ['FastAPI (Python)', 'SQLAlchemy ORM', 'PostgreSQL (Neon)', 'JWT Authentication'] },
-      { layer: 'Storage',        color: '#059669', Icon: FiDatabase, items: ['Backblaze B2 (S3-compatible)', 'Video & PDF uploads', 'Signed URL delivery', 'Course thumbnails'] },
-      { layer: 'Infrastructure', color: '#f59e0b', Icon: FiCloud,    items: ['Vercel (Frontend)', 'Railway (Backend)', 'WebSocket notifications', 'REST API proxy'] },
-    ],
-  },
-  {
-    id: 7, type: 'stats', label: 'Platform Highlights', title: 'What Bryte delivers',
-    stats: [
-      { Icon: FiUsers,        val: '4',         label: 'User Roles',     sub: 'Granular access control' },
-      { Icon: FiBook,         val: '50+',       label: 'Courses',        sub: 'Across 6 categories' },
-      { Icon: FiCloud,        val: '100%',      label: 'Cloud-Based',    sub: 'Access from anywhere' },
-      { Icon: FiBell,         val: 'Real-time', label: 'Notifications',  sub: 'WebSocket powered' },
-      { Icon: FiAward,        val: 'Auto',      label: 'Certificates',   sub: 'On course completion' },
-      { Icon: FiZap,          val: '24/7',      label: 'Availability',   sub: 'Always on platform' },
-    ],
-  },
-  {
-    id: 8, type: 'workflow', label: 'How It Works', title: 'Simple 4-step workflow',
-    steps: [
-      { num: '01', title: 'Register & Get Approved', desc: 'Employee registers → Admin assigns role → Email confirmation sent' },
-      { num: '02', title: 'Explore & Enroll',        desc: 'Browse course catalogue by category → Enroll or get assigned by HR/Manager' },
-      { num: '03', title: 'Learn & Engage',           desc: 'Watch videos, read PDFs, take quizzes, attend live classes' },
-      { num: '04', title: 'Track & Certify',          desc: 'Monitor progress on dashboard → Complete course → Earn certificate' },
-    ],
-  },
-  { id: 9, type: 'closing', title: 'Bryte', subtitle: 'Attitude Determines Altitude', tagline: 'Empowering teams through structured, measurable learning.', cta: 'arohak.com' },
-];
-
-// ── CSS (identical to HTML presentation) ─────────────────────────────────────
 const CSS = `
-  @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&display=swap');
-  :root{--brand:#6366f1;--brand2:#818cf8;--teal:#0891b2;--green:#059669;--amber:#f59e0b}
-  .deck{position:relative;width:100vw;height:100vh;overflow:hidden;font-family:'Plus Jakarta Sans',system-ui,sans-serif}
-  .slide{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:60px 80px;opacity:0;transform:translateX(60px);transition:all .5s cubic-bezier(.16,1,.3,1);pointer-events:none}
-  .slide.active{opacity:1;transform:translateX(0);pointer-events:all}
-  .slide.exit{opacity:0;transform:translateX(-60px)}
-  .bg-dark{background:linear-gradient(145deg,#0a0a0f 0%,#0f0f1a 100%)}
-  .bg-cover{background:linear-gradient(145deg,#0f172a 0%,#1e1b4b 40%,#312e81 100%)}
-  .bg-closing{background:linear-gradient(145deg,#0f172a 0%,#1e1b4b 40%,#312e81 100%)}
-  .glow{position:absolute;border-radius:50%;pointer-events:none;filter:blur(80px)}
-  .glow1{width:600px;height:400px;background:radial-gradient(ellipse,rgba(99,102,241,.3) 0%,transparent 70%);top:-100px;left:-100px}
-  .glow2{width:500px;height:350px;background:radial-gradient(ellipse,rgba(139,92,246,.2) 0%,transparent 70%);bottom:-80px;right:-80px}
-  .slide-label{font-size:.72rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--brand2);background:rgba(99,102,241,.12);border:1px solid rgba(99,102,241,.25);padding:5px 14px;border-radius:99px;margin-bottom:18px}
-  h1.hero{font-size:clamp(3rem,6vw,5.5rem);font-weight:900;line-height:1.05;letter-spacing:-.04em;text-align:center;color:#fff}
-  h1.hero span{background:linear-gradient(135deg,#6366f1,#a78bfa,#818cf8);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
-  h2.section-title{font-size:clamp(1.8rem,3.5vw,2.6rem);font-weight:800;letter-spacing:-.03em;text-align:center;margin-bottom:10px;color:#fff}
-  .section-desc{font-size:1rem;color:rgba(255,255,255,.5);text-align:center;max-width:600px;line-height:1.7;margin-bottom:40px}
-  .cover-subtitle{font-size:1.1rem;color:rgba(255,255,255,.55);margin:14px 0 8px;letter-spacing:.02em}
-  .cover-tagline{font-size:1.35rem;font-weight:700;color:rgba(255,255,255,.85);margin-bottom:32px}
-  .cover-meta{font-size:.8rem;color:rgba(255,255,255,.3);letter-spacing:.06em;text-transform:uppercase}
-  .cover-logo{width:180px;margin-bottom:32px;filter:brightness(0) invert(1)}
-  .cover-actions{display:flex;gap:14px;margin-top:32px}
-  .btn-primary{padding:13px 32px;border-radius:12px;font-size:.95rem;font-weight:700;background:linear-gradient(135deg,#6366f1,#818cf8);color:#fff;border:none;cursor:pointer;font-family:inherit;transition:all .2s;box-shadow:0 6px 24px rgba(99,102,241,.4)}
-  .btn-primary:hover{transform:translateY(-2px);box-shadow:0 10px 32px rgba(99,102,241,.55)}
-  .btn-ghost{padding:13px 28px;border-radius:12px;font-size:.95rem;font-weight:600;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.15);color:rgba(255,255,255,.8);cursor:pointer;font-family:inherit;transition:all .2s}
-  .btn-ghost:hover{background:rgba(255,255,255,.12);color:#fff}
-  .points-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;width:100%;max-width:800px;margin-top:8px}
-  .point-card{display:flex;align-items:flex-start;gap:14px;padding:20px 22px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:14px}
-  .point-icon{font-size:1.6rem;flex-shrink:0;color:var(--brand2);margin-top:2px}
-  .point-text{font-size:.95rem;color:rgba(255,255,255,.75);line-height:1.5;font-weight:500}
-  .cards-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;width:100%;max-width:1000px}
-  .sol-card{padding:22px 18px;background:rgba(99,102,241,.07);border:1px solid rgba(99,102,241,.18);border-radius:14px;text-align:center;transition:transform .2s}
-  .sol-card:hover{transform:translateY(-4px)}
-  .sol-icon{font-size:1.8rem;margin-bottom:12px;color:var(--brand2);display:flex;justify-content:center}
-  .sol-title{font-size:.9rem;font-weight:700;color:#fff;margin-bottom:6px}
-  .sol-desc{font-size:.78rem;color:rgba(255,255,255,.45);line-height:1.5}
-  .feat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;width:100%;max-width:1000px}
-  .feat-card{padding:20px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);border-radius:14px;transition:all .2s}
-  .feat-card:hover{background:rgba(99,102,241,.07);border-color:rgba(99,102,241,.2);transform:translateY(-3px)}
-  .feat-icon{font-size:1.5rem;margin-bottom:10px;color:var(--brand2)}
-  .feat-title{font-size:.88rem;font-weight:700;color:#fff;margin-bottom:5px}
-  .feat-desc{font-size:.78rem;color:rgba(255,255,255,.42);line-height:1.5}
-  .roles-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;width:100%;max-width:1000px}
-  .role-card{padding:22px 16px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);border-radius:14px;text-align:center}
-  .role-icon{font-size:2rem;margin-bottom:10px;display:flex;justify-content:center}
-  .role-name{font-size:.95rem;font-weight:800;margin-bottom:12px}
-  .role-points{list-style:none;text-align:left}
-  .role-points li{font-size:.75rem;color:rgba(255,255,255,.5);padding:3px 0;display:flex;align-items:center;gap:6px}
-  .role-check{flex-shrink:0}
-  .tech-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;width:100%;max-width:1000px}
-  .tech-card{padding:20px 16px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);border-radius:14px}
-  .tech-layer-badge{font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;margin-bottom:12px;padding:3px 10px;border-radius:99px;display:inline-flex;align-items:center;gap:6px}
-  .tech-items{list-style:none;margin-top:8px}
-  .tech-items li{font-size:.8rem;color:rgba(255,255,255,.55);padding:4px 0;border-bottom:1px solid rgba(255,255,255,.05)}
-  .tech-items li:last-child{border-bottom:none}
-  .stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;width:100%;max-width:900px}
-  .stat-box{padding:24px 20px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);border-radius:16px;text-align:center}
-  .stat-icon{font-size:1.8rem;margin-bottom:8px;color:var(--brand2);display:flex;justify-content:center}
-  .stat-val{font-size:2rem;font-weight:900;letter-spacing:-.03em;background:linear-gradient(135deg,#6366f1,#a78bfa);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
-  .stat-label{font-size:.85rem;font-weight:700;color:#fff;margin:4px 0 2px}
-  .stat-sub{font-size:.72rem;color:rgba(255,255,255,.35)}
-  .steps-row{display:flex;gap:0;width:100%;max-width:1000px;position:relative}
-  .steps-row::before{content:'';position:absolute;top:28px;left:60px;right:60px;height:2px;background:linear-gradient(90deg,rgba(99,102,241,.5),rgba(139,92,246,.5));z-index:0}
-  .step-item{flex:1;text-align:center;padding:0 12px;position:relative;z-index:1}
-  .step-num{width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#818cf8);display:flex;align-items:center;justify-content:center;font-size:1.1rem;font-weight:900;margin:0 auto 16px;box-shadow:0 8px 24px rgba(99,102,241,.4);color:#fff}
-  .step-title{font-size:.9rem;font-weight:700;color:#fff;margin-bottom:8px}
-  .step-desc{font-size:.75rem;color:rgba(255,255,255,.45);line-height:1.55}
-  .closing-logo{width:200px;margin-bottom:28px;filter:brightness(0) invert(1)}
-  .closing-sub{font-size:1rem;color:rgba(255,255,255,.5);margin:12px 0 8px;letter-spacing:.04em}
-  .closing-tagline{font-size:1.3rem;font-weight:700;color:rgba(255,255,255,.85);margin-bottom:32px;max-width:500px;text-align:center;line-height:1.5}
-  .closing-cta{font-size:.85rem;color:var(--brand2);letter-spacing:.06em;text-transform:uppercase;font-weight:600;display:flex;align-items:center;gap:6px}
-  .nav-bar{position:fixed;bottom:32px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.06);backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.1);border-radius:99px;padding:10px 20px;z-index:1000}
-  .nav-btn{width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:rgba(255,255,255,.7);font-size:1rem;cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center}
-  .nav-btn:hover{background:rgba(99,102,241,.3);border-color:rgba(99,102,241,.5);color:#fff}
-  .nav-counter{font-size:.8rem;font-weight:600;color:rgba(255,255,255,.5);min-width:60px;text-align:center}
-  .nav-dots{display:flex;gap:6px;align-items:center}
-  .nav-dot{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.2);transition:all .3s;cursor:pointer;border:none;padding:0}
-  .nav-dot.active{background:var(--brand2);width:20px;border-radius:3px}
-  .progress-bar{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,#6366f1,#a78bfa);transition:width .4s ease;z-index:1000}
-  .key-hint{position:fixed;top:20px;right:24px;font-size:.7rem;color:rgba(255,255,255,.2);letter-spacing:.04em;font-family:'Plus Jakarta Sans',system-ui,sans-serif}
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+  :root {
+    --p-color: #0066ff;
+    --p-hover: #0052cc;
+    --bg-light: #f6f9fc;
+    --text-dark: #0a2540;
+    --text-muted: #425466;
+    --dark-bg: #0a2540;
+    --darker-bg: #041427;
+    --border-light: #e6ebf1;
+    --card-shadow: 0 13px 27px -5px rgba(50,50,93,0.1), 0 8px 16px -8px rgba(0,0,0,0.06);
+    --bento-radius: 24px;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--text-dark);
+    -webkit-font-smoothing: antialiased;
+    background: #ffffff;
+    overflow-x: hidden;
+  }
+
+  .container {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 0 24px;
+    width: 100%;
+  }
+
+  /* ─ Navigation ─ */
+  .nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px 0;
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+  }
+  .nav-logo {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 800;
+    font-size: 1.3rem;
+    color: var(--text-dark);
+    text-decoration: none;
+    letter-spacing: -0.02em;
+  }
+  .nav-dots {
+    width: 20px; height: 20px;
+    background: var(--p-color);
+    border-radius: 6px;
+    position: relative;
+    overflow: hidden;
+  }
+  .nav-dots::after {
+    content:''; position:absolute; top:25%; left:25%; width:50%; height:50%; background:#fff; border-radius:50%;
+  }
+  .nav-links { display: flex; gap: 32px; }
+  .nav-links a {
+    color: var(--text-dark); font-weight: 600; text-decoration: none; font-size: 0.95rem;
+    transition: color 0.2s ease;
+  }
+  .nav-links a:hover { color: var(--p-color); }
+  .nav-actions { display: flex; gap: 16px; align-items: center; }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 8px 16px; border-radius: 999px; font-weight: 600; font-size: 0.95rem;
+    text-decoration: none; cursor: pointer; border: none; font-family: inherit;
+    transition: all 0.2s ease;
+  }
+  .btn-primary {
+    background: var(--p-color); color: #fff; box-shadow: 0 4px 14px 0 rgba(0,102,255,0.3);
+  }
+  .btn-primary:hover {
+    background: var(--p-hover); transform: translateY(-1px); box-shadow: 0 6px 20px rgba(0,102,255,0.4);
+  }
+  .btn-ghost {
+    background: transparent; color: var(--text-dark); border: 2px solid transparent; padding: 6px 16px;
+  }
+  .btn-ghost:hover { color: var(--text-dark); opacity: 0.7; }
+
+  /* ─ Hero Section ─ */
+  .hero {
+    position: relative;
+    padding: 160px 0 100px;
+    text-align: center;
+    overflow: hidden;
+  }
+  .hero-bg {
+    position: absolute; top: -150px; left: 0; right: 0; height: 1000px;
+    background: radial-gradient(circle at 50% 0%, #f1f5fa 0%, #ffffff 70%);
+    transform: skewY(-6deg); transform-origin: top left; z-index: -1;
+  }
+  .hero-badge {
+    display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 0.85rem;
+    color: var(--p-color); padding: 4px 16px; border-radius: 99px; border: 1px solid rgba(0,102,255,0.2);
+    margin-bottom: 24px; background: rgba(0,102,255,0.05);
+  }
+  .hero h1 {
+    font-size: clamp(3.5rem, 6vw, 5.8rem); font-weight: 800;
+    line-height: 1.05; letter-spacing: -0.04em; margin: 0 auto 24px;
+    max-width: 900px; color: var(--text-dark);
+  }
+  .hero h1 span {
+    background: linear-gradient(135deg, #6366f1, #0066ff);
+    -webkit-background-clip: text; color: transparent;
+  }
+  .hero p {
+    font-size: 1.25rem; font-weight: 500; color: var(--text-muted);
+    line-height: 1.6; max-width: 600px; margin: 0 auto 36px;
+  }
+  
+  /* Logos */
+  .logos-row {
+    margin-top: 80px; display: flex; flex-direction: column; align-items: center;
+  }
+  .logos-title { font-size: 0.8rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 30px; }
+  .logos-grid { display: flex; gap: 60px; align-items: center; justify-content: center; opacity: 0.6; filter: grayscale(1); flex-wrap: wrap; }
+  .logo-text { font-weight: 800; font-size: 1.3rem; letter-spacing: -0.03em; display: flex; align-items: center; gap: 6px; }
+
+  /* ─ Bento Grid Section ─ */
+  .section-spacing { padding: 120px 0; }
+  .section-header { margin-bottom: 60px; max-width: 650px; }
+  .section-header h2 { font-size: 2.5rem; font-weight: 800; margin: 0 0 20px; letter-spacing: -0.03em; }
+  .section-header p { font-size: 1.15rem; color: var(--text-muted); line-height: 1.6; margin: 0; }
+  
+  .bento-grid {
+    display: grid; grid-template-columns: 1fr 1fr 1fr; grid-template-rows: minmax(auto, 280px) minmax(auto, 280px); gap: 24px;
+  }
+  .bcard {
+    background: #fff; border-radius: var(--bento-radius); padding: 36px;
+    border: 1px solid var(--border-light); 
+    box-shadow: 0 4px 6px -1px rgba(0,0,0,0.01), 0 24px 38px 3px rgba(0,0,0,0.03), 0 9px 46px 8px rgba(0,0,0,0.02);
+    display: flex; flex-direction: column; position: relative; overflow: hidden;
+  }
+  .bcard.tall { grid-row: span 2; padding-bottom: 0; }
+  .bcard.wide { grid-column: span 2; flex-direction: row; align-items: center; padding: 0; }
+  
+  .bc-title { font-size: 1.25rem; font-weight: 700; color: var(--text-dark); margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+  .bc-title svg { color: var(--p-color); }
+  .bc-desc { font-size: 1rem; color: var(--text-muted); line-height: 1.5; margin: 0; }
+  
+  /* Mockups */
+  .phone-mock {
+    width: 220px; height: 320px; background: #fff; border: 8px solid #f1f5f9;
+    border-radius: 28px 28px 0 0; border-bottom: none; margin: auto auto 0;
+    box-shadow: 0 -10px 40px rgba(0,0,0,0.05); padding: 20px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .pm-line { height: 8px; background: #f1f5f9; border-radius: 99px; }
+  .pm-box { height: 60px; background: #f8fafc; border-radius: 12px; display: flex; align-items: center; padding: 10px; gap: 10px; }
+  .pm-avatar { width: 30px; height: 30px; background: #e2e8f0; border-radius: 8px; }
+  
+  .code-mock {
+    background: #0d1b2a; padding: 32px; border-radius: 20px; font-family: 'Consolas', monospace;
+    font-size: 0.85rem; color: #a0aec0; line-height: 1.8; height: 100%; display: flex; align-items: center; width: 50%;
+  }
+  
+  /* ─ Dark Banner ─ */
+  .dark-alert {
+    background: var(--dark-bg); color: #fff; border-radius: 20px; padding: 40px;
+    display: flex; align-items: center; justify-content: space-between; overflow: hidden; position: relative;
+    box-shadow: 0 30px 60px -12px rgba(10,37,64,0.4);
+  }
+  .dark-alert-bg {
+    position: absolute; right: -50px; top: -100px; width: 400px; height: 400px;
+    background: radial-gradient(circle, rgba(99,102,241,0.2) 0%, transparent 60%); pointer-events: none;
+  }
+  .dark-alert h3 { font-size: 1.8rem; font-weight: 800; margin: 0; letter-spacing: -0.02em; }
+
+  /* ─ Stats Section ─ */
+  .stats-bg {
+    background-color: var(--dark-bg); color: #fff; padding: 100px 0; position: relative;
+    background-image: linear-gradient(to right, rgba(255,255,255,0.02) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.02) 1px, transparent 1px);
+    background-size: 60px 60px;
+  }
+  .stats-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 40px; margin-top: 60px;
+  }
+  .stat-item {
+    border-left: 2px solid rgba(255,255,255,0.1); padding-left: 24px;
+  }
+  .s-val { font-size: 3rem; font-weight: 800; margin-bottom: 8px; letter-spacing: -0.03em; }
+  .s-lbl { font-size: 1rem; color: #8898aa; font-weight: 500; }
+
+  /* ─ Split Section ─ */
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 80px; align-items: center; }
+  .split-pre { color: var(--p-color); font-weight: 700; font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 16px; }
+  .checklist { display: flex; flex-direction: column; gap: 16px; margin-top: 32px; }
+  .check-item { background: #fff; padding: 16px 20px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); display: flex; align-items: center; gap: 12px; border: 1px solid var(--border-light); font-weight: 600; font-size: 0.95rem; }
+  
+  /* ─ Foundation section ─ */
+  .foundation-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-top: 50px;
+  }
+  .f-c-dark {
+    background: #0f172a; border-radius: 20px; padding: 30px; color: #fff; text-align: center;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.1);
+  }
+  .f-icon-wrap {
+    width: 56px; height: 56px; border-radius: 16px; margin: 0 auto 20px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .f-card-row { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px; }
+  .f-c-light {
+    background: var(--bg-light); border-radius: 20px; padding: 24px; border: 1px solid var(--border-light);
+    display: flex; align-items: center; gap: 20px;
+  }
+  .f-c-light .c-ico { width: 56px; height: 56px; border-radius: 16px; flex-shrink: 0; }
+
+  /* ─ Quote ─ */
+  .quote-sec { text-align: center; padding: 100px 0; max-width: 800px; margin: 0 auto; }
+  .quote-txt { font-size: 2rem; font-weight: 600; line-height: 1.4; letter-spacing: -0.02em; color: var(--text-dark); margin-bottom: 30px; }
+
+  /* ─ Final Dark Infrastructure ─ */
+  .dark-split { background: var(--darker-bg); padding: 120px 0; color: #fff; position: relative; }
+  .dark-terminal { background: #1e293b; border-radius: 16px; padding: 24px; font-family: monospace; font-size: 0.9rem; border: 1px solid rgba(255,255,255,0.05); box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5); }
+  .d-term-dots { display: flex; gap: 8px; margin-bottom: 20px; }
+  .d-dot { width: 12px; height: 12px; border-radius: 50%; }
+
+  /* Footer */
+  .footer { padding: 80px 0 40px; border-top: 1px solid var(--border-light); font-size: 0.9rem; color: var(--text-muted); }
+  .ft-grid { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 1fr; gap: 40px; margin-bottom: 60px; }
+  .ft-col h4 { font-weight: 700; color: var(--text-dark); margin: 0 0 20px; }
+  .ft-col a { display: block; color: var(--text-muted); text-decoration: none; margin-bottom: 12px; }
+  .ft-col a:hover { color: var(--p-color); }
+
+  @media(max-width: 900px) {
+    .nav-links { display: none; }
+    .bento-grid { grid-template-columns: 1fr; }
+    .bcard.tall, .bcard.wide { grid-column: span 1; grid-row: span 1; }
+    .bcard.wide { flex-direction: column; }
+    .code-mock { width: 100%; }
+    .split, .foundation-grid, .stats-grid, .f-card-row { grid-template-columns: 1fr; gap: 40px; }
+  }
 `;
 
 export default function Landing() {
   const router = useRouter();
-  const [ready, setReady] = useState(false);
-  const [current, setCurrent] = useState(0);
-  const [exitIdx, setExitIdx] = useState(null);
 
   useEffect(() => {
     const token = getToken();
@@ -186,225 +262,335 @@ export default function Landing() {
       if (u?.role === 'super_admin') router.replace('/superadmin/overview');
       else if (u?.role === 'hr_admin' || u?.role === 'manager') router.replace('/dashboard');
       else router.replace('/employee/dashboard');
-    } else {
-      setReady(true);
     }
   }, []);
-
-  const goTo = useCallback((n) => {
-    if (n < 0 || n >= slides.length) return;
-    setExitIdx(current);
-    setTimeout(() => setExitIdx(null), 500);
-    setCurrent(n);
-  }, [current]);
-
-  useEffect(() => {
-    const handler = (e) => {
-      if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ') goTo(current + 1);
-      if (e.key === 'ArrowLeft'  || e.key === 'ArrowUp') goTo(current - 1);
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [goTo, current]);
-
-  useEffect(() => {
-    let tx = 0;
-    const ts = (e) => { tx = e.touches[0].clientX; };
-    const te = (e) => {
-      const dx = tx - e.changedTouches[0].clientX;
-      if (Math.abs(dx) > 50) goTo(dx > 0 ? current + 1 : current - 1);
-    };
-    window.addEventListener('touchstart', ts);
-    window.addEventListener('touchend', te);
-    return () => { window.removeEventListener('touchstart', ts); window.removeEventListener('touchend', te); };
-  }, [goTo, current]);
-
-  if (!ready) return null;
-
-  const progress = ((current + 1) / slides.length) * 100;
 
   return (
     <>
       <style>{CSS}</style>
-      <div className="progress-bar" style={{ width: `${progress}%` }} />
-      <div className="key-hint">← → Arrow keys or click to navigate</div>
 
-      <div className="deck">
-        {slides.map((s, i) => {
-          const cls = `slide ${i === current ? 'active' : ''} ${i === exitIdx ? 'exit' : ''}`;
-
-          if (s.type === 'cover') return (
-            <div key={s.id} className={`${cls} bg-cover`}>
-              <div className="glow glow1" /><div className="glow glow2" />
-              <img src="/bryte.png" className="cover-logo" alt="Bryte" onError={e => e.target.style.display='none'} />
-              <h1 className="hero">{s.title} <span>LMS</span></h1>
-              <div className="cover-subtitle">{s.subtitle}</div>
-              <div className="cover-tagline">&ldquo;{s.tagline}&rdquo;</div>
-              <div className="cover-meta">{s.meta}</div>
-              <div className="cover-actions">
-                <button className="btn-primary" onClick={() => router.push('/register')}>Get Started</button>
-                <button className="btn-ghost" onClick={() => router.push('/login')}>Sign In</button>
-              </div>
-            </div>
-          );
-
-          if (s.type === 'problem') return (
-            <div key={s.id} className={`${cls} bg-dark`}>
-              <div className="glow glow1" />
-              <div className="slide-label">{s.label}</div>
-              <h2 className="section-title">{s.title}</h2>
-              <div className="points-grid">
-                {s.points.map((p, j) => (
-                  <div className="point-card" key={j}>
-                    <div className="point-icon"><p.Icon size={24} /></div>
-                    <div className="point-text">{p.text}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          );
-
-          if (s.type === 'solution') return (
-            <div key={s.id} className={`${cls} bg-dark`}>
-              <div className="glow glow2" />
-              <div className="slide-label">{s.label}</div>
-              <h2 className="section-title">{s.title}</h2>
-              <p className="section-desc">{s.desc}</p>
-              <div className="cards-grid">
-                {s.cards.map((c, j) => (
-                  <div className="sol-card" key={j}>
-                    <div className="sol-icon"><c.Icon size={28} /></div>
-                    <div className="sol-title">{c.title}</div>
-                    <div className="sol-desc">{c.desc}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          );
-
-          if (s.type === 'features') return (
-            <div key={s.id} className={`${cls} bg-dark`}>
-              <div className="glow glow1" />
-              <div className="slide-label">{s.label}</div>
-              <h2 className="section-title">{s.title}</h2>
-              <div className="feat-grid">
-                {s.features.map((f, j) => (
-                  <div className="feat-card" key={j}>
-                    <div className="feat-icon"><f.Icon size={22} /></div>
-                    <div className="feat-title">{f.title}</div>
-                    <div className="feat-desc">{f.desc}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          );
-
-          if (s.type === 'roles') return (
-            <div key={s.id} className={`${cls} bg-dark`}>
-              <div className="glow glow2" />
-              <div className="slide-label">{s.label}</div>
-              <h2 className="section-title">{s.title}</h2>
-              <div className="roles-grid">
-                {s.roles.map((r, j) => (
-                  <div className="role-card" key={j} style={{ borderColor: r.color + '33' }}>
-                    <div className="role-icon" style={{ color: r.color }}><r.Icon size={32} /></div>
-                    <div className="role-name" style={{ color: r.color }}>{r.name}</div>
-                    <ul className="role-points">
-                      {r.points.map((p, k) => (
-                        <li key={k}><FiCheckCircle size={11} className="role-check" style={{ color: r.color }} />{p}</li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-            </div>
-          );
-
-          if (s.type === 'tech') return (
-            <div key={s.id} className={`${cls} bg-dark`}>
-              <div className="glow glow1" />
-              <div className="slide-label">{s.label}</div>
-              <h2 className="section-title">{s.title}</h2>
-              <div className="tech-grid">
-                {s.stack.map((t, j) => (
-                  <div className="tech-card" key={j}>
-                    <div className="tech-layer-badge" style={{ background: t.color + '22', color: t.color, border: `1px solid ${t.color}44` }}>
-                      <t.Icon size={12} /> {t.layer}
-                    </div>
-                    <ul className="tech-items">
-                      {t.items.map((item, k) => <li key={k}>{item}</li>)}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-            </div>
-          );
-
-          if (s.type === 'stats') return (
-            <div key={s.id} className={`${cls} bg-dark`}>
-              <div className="glow glow2" />
-              <div className="slide-label">{s.label}</div>
-              <h2 className="section-title">{s.title}</h2>
-              <div className="stats-grid">
-                {s.stats.map((st, j) => (
-                  <div className="stat-box" key={j}>
-                    <div className="stat-icon"><st.Icon size={28} /></div>
-                    <div className="stat-val">{st.val}</div>
-                    <div className="stat-label">{st.label}</div>
-                    <div className="stat-sub">{st.sub}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          );
-
-          if (s.type === 'workflow') return (
-            <div key={s.id} className={`${cls} bg-dark`}>
-              <div className="glow glow1" />
-              <div className="slide-label">{s.label}</div>
-              <h2 className="section-title">{s.title}</h2>
-              <div className="steps-row">
-                {s.steps.map((st, j) => (
-                  <div className="step-item" key={j}>
-                    <div className="step-num">{st.num}</div>
-                    <div className="step-title">{st.title}</div>
-                    <div className="step-desc">{st.desc}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          );
-
-          if (s.type === 'closing') return (
-            <div key={s.id} className={`${cls} bg-closing`}>
-              <div className="glow glow1" /><div className="glow glow2" />
-              <img src="/bryte.png" className="closing-logo" alt="Bryte" onError={e => e.target.style.display='none'} />
-              <h1 className="hero">{s.title} <span>LMS</span></h1>
-              <div className="closing-sub">{s.subtitle}</div>
-              <div className="closing-tagline">{s.tagline}</div>
-              <div className="closing-cta"><FiGlobe size={14} /> {s.cta}</div>
-            </div>
-          );
-
-          return null;
-        })}
-      </div>
-
-      {/* Nav bar */}
-      <nav className="nav-bar">
-        <button className="nav-btn" onClick={() => goTo(current - 1)} aria-label="Previous">
-          <FiArrowLeft size={16} />
-        </button>
-        <div className="nav-dots">
-          {slides.map((_, i) => (
-            <button key={i} className={`nav-dot ${i === current ? 'active' : ''}`} onClick={() => goTo(i)} aria-label={`Slide ${i + 1}`} />
-          ))}
+      {/* Nav */}
+      <nav className="nav container">
+        <Link href="/" className="nav-logo">
+          <div className="nav-dots" /> Bryte
+        </Link>
+        <div className="nav-links">
+          <a href="#">Products</a>
+          <a href="#">Solutions</a>
+          <a href="#">Developers</a>
+          <a href="#">Resources</a>
+          <a href="#">Pricing</a>
         </div>
-        <button className="nav-btn" onClick={() => goTo(current + 1)} aria-label="Next">
-          <FiArrowRight size={16} />
-        </button>
-        <div className="nav-counter">{current + 1} / {slides.length}</div>
+        <div className="nav-actions">
+          <Link href="/login" className="btn btn-ghost">Sign in</Link>
+          <Link href="/register" className="btn btn-primary" style={{ padding: '8px 20px' }}>
+            Get started <FiArrowRight size={14} />
+          </Link>
+        </div>
       </nav>
+
+      {/* Hero */}
+      <section className="hero">
+        <div className="hero-bg" />
+        <div className="container">
+          <div className="hero-badge"><FiCheckCircle size={14} /> Discover robust learning infrastructure</div>
+          <h1>Educational infrastructure to <span>grow your mind</span>.</h1>
+          <p>A complete platform for structured courses, live sessions, and community learning — start your educational journey effortlessly.</p>
+          <div style={{ display: 'flex', gap: 16, justifyContent: 'center' }}>
+            <Link href="/register" className="btn btn-primary" style={{ padding: '12px 28px', fontSize: '1.05rem' }}>Start learning <FiArrowRight /></Link>
+            <Link href="#" className="btn btn-ghost" style={{ padding: '12px 28px', fontSize: '1.05rem', background: 'rgba(0,0,0,0.02)' }}>Contact sales</Link>
+          </div>
+
+          <div className="logos-row">
+            <div className="logos-title">Companies of all sizes use Bryte to train their teams</div>
+            <div className="logos-grid">
+              <div className="logo-text" style={{ fontFamily: 'Georgia, serif', fontWeight: 600 }}>Instacart</div>
+              <div className="logo-text"><FiCloud size={24} color="#00a1e0" /> salesforce</div>
+              <div className="logo-text" style={{ fontSize: '1.6rem' }}>amazon</div>
+              <div className="logo-text"><FiCode size={24} /> slack</div>
+              <div className="logo-text" style={{ fontFamily: 'Georgia, serif', fontWeight: 600, fontSize: '1.4rem' }}>Google</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Bento Grid */}
+      <section className="section-spacing container">
+        <div className="section-header">
+          <h2>Flexible learning for every educational model.</h2>
+          <p>We provide the flexibility to customize and scale your learning platform exactly the way you need it to meet compliance and global standards.</p>
+        </div>
+
+        <div className="bento-grid">
+          <div className="bcard tall" style={{ padding: '36px 36px 0 36px' }}>
+            <h3 className="bc-title"><FiTerminal /> Build modern platforms</h3>
+            <p className="bc-desc">A seamless interface for any device with adaptive content rendering.</p>
+            <div className="phone-mock">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div className="pm-line" style={{ width: '40%' }} />
+                <div className="pm-avatar" style={{ width: 20, height: 20, borderRadius: '50%' }} />
+              </div>
+              <div className="pm-line" style={{ width: '80%', height: 16 }} />
+              <div className="pm-line" style={{ width: '30%' }} />
+              <div className="pm-box">
+                <div className="pm-avatar" />
+                <div style={{ width: '100%' }}>
+                  <div className="pm-line" style={{ width: '90%', marginBottom: 6 }} />
+                  <div className="pm-line" style={{ width: '60%', height: 6 }} />
+                </div>
+              </div>
+              <div className="pm-box" style={{ opacity: 0.5 }}>
+                <div className="pm-avatar" />
+                <div style={{ width: '100%' }}>
+                  <div className="pm-line" style={{ width: '70%', marginBottom: 6 }} />
+                  <div className="pm-line" style={{ width: '50%', height: 6 }} />
+                </div>
+              </div>
+              <div className="btn-primary" style={{ width: '100%', height: 36, borderRadius: 8, marginTop: 'auto' }} />
+            </div>
+          </div>
+
+          <div className="bcard wide">
+            <div style={{ padding: 40, width: '50%' }}>
+              <h3 className="bc-title"><FiCpu /> Embed logic & integration</h3>
+              <p className="bc-desc">Easily integrate REST APIs to trigger manual enrollments or assign courses automatically via metadata tags.</p>
+            </div>
+            <div className="code-mock">
+              <div>
+                <span style={{ color: '#ff79c6' }}>POST</span> /v1/enrollments<br/><br/>
+                {'{'}<br/>
+                &nbsp;&nbsp;<span style={{ color: '#8be9fd' }}>"employee_id"</span>: <span style={{ color: '#f1fa8c' }}>"emp_X3f9"</span>,<br/>
+                &nbsp;&nbsp;<span style={{ color: '#8be9fd' }}>"course_id"</span>: <span style={{ color: '#f1fa8c' }}>"crs_react"</span>,<br/>
+                &nbsp;&nbsp;<span style={{ color: '#8be9fd' }}>"notify"</span>: <span style={{ color: '#bd93f9' }}>true</span><br/>
+                {'}'}
+              </div>
+            </div>
+          </div>
+
+          <div className="bcard">
+            <h3 className="bc-title"><FiGlobe /> Global delivery network</h3>
+            <p className="bc-desc" style={{ marginBottom: 30 }}>Instantly stream 4K videos and manuals securely to employees everywhere.</p>
+            <div style={{ margin: 'auto auto 0', display: 'flex', justifyContent: 'center' }}>
+              <FiGlobe size={100} color="rgba(0,102,255,0.15)" strokeWidth={1} />
+            </div>
+          </div>
+
+          <div className="bcard">
+            <h3 className="bc-title"><FiBarChart2 /> Deep insights & tracking</h3>
+            <p className="bc-desc" style={{ marginBottom: 30 }}>Watch metrics in real-time as users progress through assignments.</p>
+            <div style={{ margin: 'auto auto 0', display: 'flex', alignItems: 'flex-end', gap: 12, height: 80 }}>
+              <div style={{ width: 24, height: '40%', background: '#e2e8f0', borderRadius: '4px 4px 0 0' }} />
+              <div style={{ width: 24, height: '70%', background: '#94a3b8', borderRadius: '4px 4px 0 0' }} />
+              <div style={{ width: 24, height: '100%', background: 'var(--p-color)', borderRadius: '4px 4px 0 0' }} />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Dark Banner */}
+      <section className="container">
+        <div className="dark-alert">
+          <div className="dark-alert-bg" />
+          <div style={{ zIndex: 1 }}>
+            <h3>The global education conference</h3>
+            <p style={{ margin: '8px 0 0', opacity: 0.8 }}>Watch keynotes, sessions, and insights on the future of EdTech.</p>
+          </div>
+          <button className="btn" style={{ background: '#fff', color: 'var(--text-dark)', padding: '10px 24px', zIndex: 1 }}>
+            Recordings available <FiArrowRight />
+          </button>
+        </div>
+      </section>
+
+      {/* Stats Section */}
+      <section className="stats-bg">
+        <div className="container">
+          <h2 style={{ fontSize: '2.5rem', fontWeight: 800, margin: 0, letterSpacing: '-0.03em' }}>
+            The backbone of global learning
+          </h2>
+          <div className="stats-grid">
+            <div className="stat-item">
+              <div className="s-val">250+</div>
+              <div className="s-lbl">API integrations</div>
+            </div>
+            <div className="stat-item">
+              <div className="s-val">50M+</div>
+              <div className="s-lbl">API requests daily</div>
+            </div>
+            <div className="stat-item">
+              <div className="s-val">99.999%</div>
+              <div className="s-lbl">Historical uptime</div>
+            </div>
+            <div className="stat-item">
+              <div className="s-val">18+</div>
+              <div className="s-lbl">Supported regions</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Split Section */}
+      <section className="section-spacing container split">
+        <div>
+          <div className="split-pre">Designed for engineering</div>
+          <h2 style={{ fontSize: '2.5rem', fontWeight: 800, margin: '0 0 20px', letterSpacing: '-0.03em' }}>Designed around your goals</h2>
+          <p style={{ fontSize: '1.15rem', color: 'var(--text-muted)', lineHeight: 1.6 }}>
+            A simple integration process lets you rapidly create robust curricula. Setup automated rules so courses are assigned exactly when an employee profile is updated.
+          </p>
+          <div style={{ marginTop: 24, display: 'flex', gap: 20 }}>
+            <Link href="#" style={{ color: 'var(--p-color)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6, textDecoration: 'none' }}>See documentation <FiArrowRight/></Link>
+            <Link href="#" style={{ color: 'var(--text-dark)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6, textDecoration: 'none' }}>Explore API <FiArrowRight/></Link>
+          </div>
+        </div>
+        <div style={{ background: 'var(--bg-light)', padding: 40, borderRadius: 32, border: '1px solid var(--border-light)' }}>
+          <div className="checklist">
+            <div className="check-item"><FiCheckCircle color="var(--p-color)" size={22} /> User authentication verified</div>
+            <div className="check-item"><FiCheckCircle color="var(--p-color)" size={22} /> Course "Intro to UI" assigned</div>
+            <div className="check-item" style={{ boxShadow: '0 10px 25px rgba(0,0,0,0.1)', transform: 'scale(1.05)' }}><FiShield color="#10b981" size={22} /> Certificate Automatically Issued</div>
+          </div>
+        </div>
+      </section>
+
+      {/* Foundation Grid */}
+      <section className="section-spacing container" style={{ paddingTop: 0 }}>
+        <div className="section-header">
+          <h2>Build a foundation for your academy that enables faster growth</h2>
+          <p>Pre-built components and modular architecture let you quickly assemble complex learning pipelines.</p>
+        </div>
+        
+        <div className="foundation-grid">
+          <div className="f-c-dark">
+            <div className="f-icon-wrap" style={{ background: 'linear-gradient(135deg, #ef4444, #f97316)' }}>
+              <div style={{ width: 22, height: 22, background: '#fff', borderRadius: 4, transform: 'rotate(10deg)' }} />
+            </div>
+            <h4 style={{ margin: '0 0 8px', fontSize: '1.05rem', fontWeight: 700 }}>UI/UX flow</h4>
+            <div style={{ fontSize: '0.9rem', color: '#94a3b8', lineHeight: 1.5 }}>Pre-built processes that increase retention.</div>
+          </div>
+          <div className="f-c-dark" style={{ background: '#111827' }}>
+            <div className="f-icon-wrap" style={{ border: '2px solid #334155' }}>
+              <span style={{ fontSize: '24px', fontStyle: 'italic', fontWeight: '800' }}>R</span>
+            </div>
+            <h4 style={{ margin: '0 0 8px', fontSize: '1.05rem', fontWeight: 700 }}>Routing API</h4>
+            <div style={{ fontSize: '0.9rem', color: '#94a3b8', lineHeight: 1.5 }}>Advanced pathing for custom journeys.</div>
+          </div>
+          <div className="f-c-dark">
+            <div className="f-icon-wrap" style={{ background: 'linear-gradient(135deg, #10b981, #059669)' }}>
+              <div style={{ width: 24, height: 24, background: '#fff', borderRadius: '50%' }} />
+            </div>
+            <h4 style={{ margin: '0 0 8px', fontSize: '1.05rem', fontWeight: 700 }}>Database lock</h4>
+            <div style={{ fontSize: '0.9rem', color: '#94a3b8', lineHeight: 1.5 }}>Secure transactions and data protection.</div>
+          </div>
+          <div className="f-c-dark">
+            <div className="f-icon-wrap" style={{ background: '#000' }}>
+              <div style={{ width: 24, height: 24, border: '4px solid #6366f1', borderRadius: '50%' }} />
+            </div>
+            <h4 style={{ margin: '0 0 8px', fontSize: '1.05rem', fontWeight: 700 }}>User logs</h4>
+            <div style={{ fontSize: '0.9rem', color: '#94a3b8', lineHeight: 1.5 }}>Complete profiling and secure access checks.</div>
+          </div>
+        </div>
+
+        <div className="f-card-row">
+          <div className="f-c-light">
+            <div className="c-ico" style={{ background: 'linear-gradient(135deg, #c084fc, #9333ea)' }} />
+            <div>
+              <h4 style={{ margin: '0 0 6px', fontSize: '1.05rem' }}>Custom Reports</h4>
+              <Link href="#" style={{ fontSize: '0.9rem', color: 'var(--p-color)', textDecoration: 'none', fontWeight: 600 }}>Explore reports <FiArrowRight size={12} /></Link>
+            </div>
+          </div>
+          <div className="f-c-light">
+            <div className="c-ico" style={{ background: 'linear-gradient(135deg, #fcd34d, #f59e0b)' }} />
+            <div>
+              <h4 style={{ margin: '0 0 6px', fontSize: '1.05rem' }}>Certificate Gen</h4>
+              <Link href="#" style={{ fontSize: '0.9rem', color: 'var(--p-color)', textDecoration: 'none', fontWeight: 600 }}>Explore certs <FiArrowRight size={12} /></Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Quote */}
+      <section className="quote-sec container">
+        <div style={{ fontSize: '4rem', color: 'var(--border-light)', lineHeight: 0.5, marginBottom: 20 }}>"</div>
+        <div className="quote-txt">Bryte's platform gave us a robust, flexible ecosystem to build our internal educational programs. We launched 10 courses in our first week.</div>
+        <div style={{ fontWeight: 600, color: 'var(--text-muted)' }}>Jane Doe, VP of Engineering at TechGlobal</div>
+      </section>
+
+      {/* Dark Infrastructure Section */}
+      <section className="dark-split">
+        <div className="container split" style={{ alignItems: 'flex-start' }}>
+          <div style={{ paddingRight: 40 }}>
+            <h2 style={{ fontSize: '2.5rem', fontWeight: 800, margin: '0 0 20px', letterSpacing: '-0.03em', lineHeight: 1.1 }}>
+              Reliable, extensible infrastructure for every scale.
+            </h2>
+            <p style={{ fontSize: '1.15rem', color: '#94a3b8', lineHeight: 1.6, margin: '0 0 24px' }}>
+              Adapt to your technical needs with flexible integration options. 
+              Our platform lets you build custom logic using webhooks and robust open APIs.
+            </p>
+          </div>
+          
+          <div className="dark-terminal">
+            <div className="d-term-dots">
+              <div className="d-dot" style={{ background: '#f43f5e' }} />
+              <div className="d-dot" style={{ background: '#facc15' }} />
+              <div className="d-dot" style={{ background: '#4ade80' }} />
+            </div>
+            <div>
+              <span style={{ color: '#c084fc' }}>from</span> bryte <span style={{ color: '#c084fc' }}>import</span> CourseClient<br/><br/>
+              client = CourseClient(api_key=<span style={{ color: '#34d399' }}>'sk_live_123'</span>)<br/><br/>
+              <span style={{ color: '#64748b' }}># Retrieve a list of enrollments</span><br/>
+              res = client.enrollments.list(<br/>
+              &nbsp;&nbsp;limit=<span style={{ color: '#fb923c' }}>100</span>,<br/>
+              &nbsp;&nbsp;course=<span style={{ color: '#34d399' }}>'crs_react_patterns'</span><br/>
+              )<br/><br/>
+              <span style={{ color: '#64748b' }}># Bulk issue certificates</span><br/>
+              <span style={{ color: '#c084fc' }}>for</span> e <span style={{ color: '#c084fc' }}>in</span> res.data:<br/>
+              &nbsp;&nbsp;client.certificates.issue(e.id)
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="footer container">
+        <div className="ft-grid">
+          <div className="ft-col">
+            <div className="nav-logo" style={{ marginBottom: 20 }}>
+              <div className="nav-dots" style={{ width: 16, height: 16, borderRadius: 4 }} /> Bryte
+            </div>
+          </div>
+          <div className="ft-col">
+            <h4>Products</h4>
+            <a href="#">Courses</a>
+            <a href="#">Live Sessions</a>
+            <a href="#">Assessments</a>
+            <a href="#">Certificates</a>
+          </div>
+          <div className="ft-col">
+            <h4>Developers</h4>
+            <a href="#">Documentation</a>
+            <a href="#">API Reference</a>
+            <a href="#">API Status</a>
+          </div>
+          <div className="ft-col">
+            <h4>Company</h4>
+            <a href="#">About</a>
+            <a href="#">Customers</a>
+            <a href="#">Careers</a>
+            <a href="#">Blog</a>
+          </div>
+          <div className="ft-col">
+            <h4>Use Cases</h4>
+            <a href="#">B2B SaaS</a>
+            <a href="#">Platforms</a>
+            <a href="#">Creators</a>
+          </div>
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--border-light)', paddingTop: 20 }}>
+          <div>© 2026 Arohak Technologies. All rights reserved.</div>
+          <div style={{ display: 'flex', gap: 20 }}>
+            <a href="#" style={{ color: 'inherit', textDecoration: 'none' }}>Privacy Policy</a>
+            <a href="#" style={{ color: 'inherit', textDecoration: 'none' }}>Terms of Service</a>
+          </div>
+        </div>
+      </footer>
     </>
   );
 }

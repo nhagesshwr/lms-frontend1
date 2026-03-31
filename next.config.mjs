@@ -36,9 +36,10 @@ const nextConfig = {
             value: [
               "default-src 'self'",
               "script-src 'self' 'unsafe-inline' 'unsafe-eval'",   // Next.js requires these
-              "style-src 'self' 'unsafe-inline'",                   // inline styles widely used
+              "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
               "img-src 'self' data: blob: https:",                  // allow remote images
-              "font-src 'self' data:",
+              "font-src 'self' data: https://fonts.gstatic.com",   // Google Fonts
+              "media-src 'self' blob: https://*.backblazeb2.com https://*.amazonaws.com https://*.cloudfront.net https:", // allow S3/CDN video
               "connect-src 'self' ws: wss: https:",                 // WS + API calls
               "frame-ancestors 'none'",                             // prevent clickjacking
               "base-uri 'self'",

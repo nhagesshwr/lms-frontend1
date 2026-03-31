@@ -355,6 +355,12 @@ export const enrollmentsAPI = {
   completeLesson:      (lessonId, courseId) => request(`/enrollments/complete-lesson?lesson_id=${lessonId}&course_id=${courseId}`, { method: 'POST' }).catch(() => ({})),
   checkStatus:         (courseId) => request(`/enrollments/check/${courseId}`).catch(() => ({ enrolled: false, has_certificate: false, progress_pct: 0 })),
   updateVideoProgress: (lessonId, courseId, watchedSeconds) => request(`/enrollments/video-progress?lesson_id=${lessonId}&course_id=${courseId}&watched_seconds=${watchedSeconds}`, { method: 'PUT' }).catch(() => ({})),
+  // Enrollment requests
+  requestEnrollment:  (courseId) => request('/enrollments/request', { method: 'POST', body: JSON.stringify({ course_id: courseId }) }),
+  getMyRequests:      () => request('/enrollments/requests/my').catch(() => []),
+  getAllRequests:      () => request('/enrollments/requests/all').catch(() => []),
+  approveRequest:     (id) => request(`/enrollments/requests/${id}/approve`, { method: 'POST' }),
+  rejectRequest:      (id) => request(`/enrollments/requests/${id}/reject`,  { method: 'POST' }),
 };
 
 

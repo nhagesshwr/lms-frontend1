@@ -134,7 +134,7 @@ export function FloatingChat() {
 
   // ── Contacts list (from threads + search results) ───────────────────────────
   const contacts = useMemo(() => {
-    const result = [];
+    let result = [];
 
     Object.keys(threads).forEach(id => {
       let u = users.find(x => x.id === parseInt(id));
@@ -152,10 +152,21 @@ export function FloatingChat() {
 
     if (search.trim()) {
       const s = search.toLowerCase();
+      
+      // Filter the existing threads based on the search
+      result = result.filter(u => 
+        (u.name && u.name.toLowerCase().includes(s)) || 
+        (u.email && u.email.toLowerCase().includes(s)) ||
+        (u.role && u.role.toLowerCase().includes(s))
+      );
+
+      // Add matching users from directory
       users.forEach(u => {
         if (u.id === currentUserRef.current?.id) return;
         if (!result.find(x => x.id === u.id) &&
-            (u.name?.toLowerCase().includes(s) || u.email?.toLowerCase().includes(s))) {
+            ((u.name && u.name.toLowerCase().includes(s)) || 
+             (u.email && u.email.toLowerCase().includes(s)) ||
+             (u.role && u.role.toLowerCase().includes(s)))) {
           result.push({ ...u, thread: { messages: [], unread: 0 } });
         }
       });

@@ -287,8 +287,8 @@ export default function SuperAdminCourses() {
                   <tr key={c.id} onClick={() => router.push(`/courses/${c.id}`)} style={{ cursor: 'pointer' }} className="table-row-hover">
                     <td>
                       <div className="course-cell">
-                        <div className="course-cell-thumb" style={{ background: `hsl(${c.id * 67 % 360},70%,94%)` }}>
-                          {c.title?.[0]?.toUpperCase()}
+                        <div className="course-cell-thumb" style={{ background: `hsl(${c.id * 67 % 360},70%,94%)`, color: `hsl(${c.id * 67 % 360},55%,45%)` }}>
+                          <FiBookOpen size={18} />
                         </div>
                         <div>
                           <div className="course-cell-title">{c.title}</div>

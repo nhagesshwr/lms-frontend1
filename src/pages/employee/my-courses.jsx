@@ -1,18 +1,16 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
-import Link from 'next/link';
-import { FiBookOpen, FiSearch, FiFilter } from 'react-icons/fi';
-import { getToken, getUser, coursesAPI, progressAPI } from '../../lib/api';
+import { FiBookOpen, FiSearch } from 'react-icons/fi';
+import { getToken, getUser, enrollmentsAPI } from '../../lib/api';
 import { Layout, Loading, EmptyState, SearchBar, Tabs } from '../../components/components';
 import CourseModernCard from '../../components/CourseModernCard';
 
 export default function MyCourses() {
   const router = useRouter();
-  const [courses, setCourses]   = useState([]);
-  const [progress, setProgress] = useState([]);
-  const [search, setSearch]     = useState('');
-  const [tab, setTab]           = useState('all');
-  const [loading, setLoading]   = useState(true);
+  const [enrollments, setEnrollments] = useState([]);
+  const [search, setSearch]           = useState('');
+  const [tab, setTab]                 = useState('all');
+  const [loading, setLoading]         = useState(true);
 
   useEffect(() => {
     if (!getToken()) { router.push('/login'); return; }
@@ -23,32 +21,48 @@ export default function MyCourses() {
 
   const loadData = async () => {
     try {
-      const [c, p] = await Promise.all([
-        coursesAPI.getPublished().catch(() => []),
-        progressAPI.getMy().catch(() => mockProgress),
-      ]);
-      setCourses(c);
-      setProgress(p);
+      const data = await enrollmentsAPI.getMy();
+      setEnrollments(Array.isArray(data) ? data : []);
+    } catch {
+      setEnrollments([]);
     } finally {
       setLoading(false);
     }
   };
 
-  const getProgress = (id) => progress.find(p => p.courseId === id);
-  const inProgress  = courses.filter(c => { const p = getProgress(c.id); return p && p.progress > 0 && p.progress < 100; });
-  const completed   = courses.filter(c => { const p = getProgress(c.id); return p && p.progress === 100; });
-  const notStarted  = courses.filter(c => !getProgress(c.id));
+  const normalized = enrollments.map(e => ({
+    id:           e.course_id,
+    title:        e.course?.title        || `Course #${e.course_id}`,
+    description:  e.course?.description  || '',
+    category:     e.course?.category     || '',
+    thumbnail_url:e.course?.thumbnail_url,
+    progress:     e.progress_pct         || 0,
+  }));
+
+  const inProgress = normalized.filter(c => c.progress > 0 && c.progress < 100);
+  const completed  = normalized.filter(c => c.progress >= 100);
+  const notStarted = normalized.filter(c => c.progress === 0);
 
   const filtered = (() => {
-    let list = tab === 'in_progress' ? inProgress : tab === 'completed' ? completed : tab === 'not_started' ? notStarted : courses;
-    if (search) { const q = search.toLowerCase(); list = list.filter(c => c.title.toLowerCase().includes(q)); }
+    let list =
+      tab === 'in_progress' ? inProgress :
+      tab === 'completed'   ? completed  :
+      tab === 'not_started' ? notStarted :
+      normalized;
+    if (search) {
+      const q = search.toLowerCase();
+      list = list.filter(c =>
+        c.title.toLowerCase().includes(q) ||
+        c.description.toLowerCase().includes(q)
+      );
+    }
     return list;
   })();
 
   const tabs = [
-    { id: 'all',         label: 'All Courses',  count: courses.length },
+    { id: 'all',         label: 'All Courses',  count: normalized.length },
     { id: 'in_progress', label: 'In Progress',  count: inProgress.length },
-    { id: 'completed',   label: 'Completed',    count: completed.length },
+    { id: 'completed',   label: 'Completed',    count: completed.length  },
     { id: 'not_started', label: 'Not Started',  count: notStarted.length },
   ];
 
@@ -70,22 +84,28 @@ export default function MyCourses() {
           {filtered.length === 0 ? (
             <EmptyState
               icon={<FiBookOpen size={28} />}
-              title="No courses found"
-              description="Try a different filter or search term"
+              title={normalized.length === 0 ? 'No enrolled courses yet' : 'No courses match your filter'}
+              description={
+                normalized.length === 0
+                  ? 'Visit the Explore page to browse available courses and request enrollment.'
+                  : 'Try a different filter or search term.'
+              }
+              action={normalized.length === 0 ? (
+                <button className="btn btn-primary" onClick={() => router.push('/employee/explore')}>
+                  Explore Courses
+                </button>
+              ) : null}
             />
           ) : (
             <div className="grid-3">
-              {filtered.map(course => {
-                const p = getProgress(course.id);
-                return (
-                  <CourseModernCard 
-                    key={course.id}
-                    course={course} 
-                    progress={p?.progress} 
-                    onClick={() => router.push(`/courses/${course.id}`)}
-                  />
-                );
-              })}
+              {filtered.map(course => (
+                <CourseModernCard 
+                  key={course.id}
+                  course={course} 
+                  progress={course.progress} 
+                  onClick={() => router.push(`/courses/${course.id}`)}
+                />
+              ))}
             </div>
           )}
         </>

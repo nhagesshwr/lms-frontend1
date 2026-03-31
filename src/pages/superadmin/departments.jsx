@@ -105,7 +105,7 @@ export default function SuperAdminDepartments() {
               {filtered.map(dept => (
                 <div key={dept.id} className="dept-card">
                   <div className="dept-card-header">
-                    <div className="dept-icon">{dept.name?.[0]?.toUpperCase()}</div>
+                    <div className="dept-icon"><FiLayers size={18} /></div>
                     <div style={{ marginLeft: 'auto' }} onClick={e => e.stopPropagation()}>
                       <ActionMenu options={[
                         { label: 'Edit', icon: <FiEdit2 />, onClick: () => { setEditDept(dept); setEditForm({ name: dept.name }); } },
