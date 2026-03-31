@@ -40,14 +40,19 @@ function sanitiseErrorBody(buf) {
   try {
     const text = buf.toString('utf8');
     const obj  = JSON.parse(text);
-    // Allow {detail: string | array} through; hide everything else
     if (obj && typeof obj === 'object') {
       const detail = obj.detail;
-      if (typeof detail === 'string' || Array.isArray(detail)) {
+      if (typeof detail === 'string') {
         return Buffer.from(JSON.stringify({ detail }));
       }
+      if (Array.isArray(detail)) {
+        const msgs = detail.map(e => {
+          const loc = Array.isArray(e.loc) ? e.loc.slice(1).join(' → ') : '';
+          return loc ? `${loc}: ${e.msg}` : e.msg;
+        });
+        return Buffer.from(JSON.stringify({ detail: msgs.join('; ') }));
+      }
     }
-    // Non-standard error body — return a generic message
     return Buffer.from(JSON.stringify({ detail: 'An unexpected error occurred.' }));
   } catch {
     return Buffer.from(JSON.stringify({ detail: 'An unexpected error occurred.' }));
@@ -191,7 +196,8 @@ export default async function handler(req, res) {
     const sanitised = sanitiseErrorBody(buf);
     res.setHeader('Content-Type', 'application/json');
     res.status(upstream.status);
-    return res.end(sanitised);
+    res.end(sanitised);
+    return;
   }
 
   res.status(upstream.status);

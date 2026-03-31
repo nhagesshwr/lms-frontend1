@@ -87,6 +87,7 @@ export default function CourseDetail() {
   const [hasCert, setHasCert] = useState(false);
   const [isGeneratingCert, setIsGeneratingCert] = useState(false);
   const [progPct, setProgPct] = useState(0);
+  const [courseAssignments, setCourseAssignments] = useState([]);
 
   // Load persisted enroll request state on mount — also check backend
   useEffect(() => {
@@ -361,6 +362,8 @@ export default function CourseDetail() {
             setWatchedSeconds(wsParams);
           }
         } catch(e) {}
+        // Load course assignments for employee view
+        assignmentsAPI.getByCourse(id).then(a => setCourseAssignments(Array.isArray(a) ? a : [])).catch(() => {});
       } else {
         setEnrolled(true); // admins don't need to enroll to view
         setHasCert(false);
@@ -395,6 +398,14 @@ export default function CourseDetail() {
     e.preventDefault();
     if (!qForm.lesson_id) return showToast('Please select a lesson to attach the quiz to.', 'warning');
     if (qForm.questions.length === 0) return showToast('Add at least one question', 'warning');
+    // Validate all fields filled
+    for (let i = 0; i < qForm.questions.length; i++) {
+      const q = qForm.questions[i];
+      if (!q.text.trim()) return showToast(`Question ${i + 1}: text is required`, 'warning');
+      for (let j = 0; j < q.options.length; j++) {
+        if (!q.options[j].trim()) return showToast(`Question ${i + 1}, Option ${j + 1}: cannot be empty`, 'warning');
+      }
+    }
     setSavingQ(true);
     try {
       const payload = {
@@ -412,7 +423,30 @@ export default function CourseDetail() {
       setShowAddQuiz(false);
       loadCourse();
     } catch (err) {
-      showToast(err.message || 'Error creating quiz', 'error');
+      // If quiz already exists, offer to delete and recreate
+      if (err.message?.toLowerCase().includes('already exists')) {
+        if (confirm('A quiz already exists for this lesson. Delete it and create a new one?')) {
+          try {
+            await quizzesAPI.delete(qForm.lesson_id);
+            const payload = {
+              title: qForm.title,
+              pass_score: parseInt(qForm.pass_score) || 70,
+              questions: qForm.questions.map((q, i) => ({
+                text: q.text, options: q.options,
+                correct_index: parseInt(q.correct_index), order: i
+              }))
+            };
+            await quizzesAPI.create(qForm.lesson_id, payload);
+            showToast('Quiz replaced successfully!');
+            setShowAddQuiz(false);
+            loadCourse();
+          } catch (e2) {
+            showToast(e2.message || 'Error replacing quiz', 'error');
+          }
+        }
+      } else {
+        showToast(err.message || 'Error creating quiz', 'error');
+      }
     } finally { setSavingQ(false); }
   };
 
@@ -701,7 +735,10 @@ export default function CourseDetail() {
                           </div>
                           <div className="lesson-row-info">
                             <div className="lesson-row-title">{lesson.title}</div>
-                            {lesson.duration_minutes && <div className="lesson-row-dur"><FiClock size={11} /> {lesson.duration_minutes}m</div>}
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                              {lesson.duration_minutes && <div className="lesson-row-dur"><FiClock size={11} /> {lesson.duration_minutes}m</div>}
+                              {lesson.has_quiz && <div style={{ display: 'flex', alignItems: 'center', gap: 3, fontSize: '0.68rem', color: 'var(--teal)', fontWeight: 600 }}><FiHelpCircle size={10} /> Quiz</div>}
+                            </div>
                           </div>
                           <div className="lesson-row-actions">
                             <button className="icon-btn sm" onClick={e => { e.stopPropagation(); openFiles(lesson); }}><FiUploadCloud size={13} /></button>
@@ -786,11 +823,47 @@ export default function CourseDetail() {
                                <div style={{ padding: 8, background: '#fff', borderRadius: 6, boxShadow: '0 1px 3px rgba(0,0,0,0.1)' }}><FiHelpCircle size={20} color="var(--teal)" /></div>
                                <div>
                                  <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{quiz.title || 'Knowledge Check'}</div>
-                                 <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{quiz.questions?.length} Questions • Passing: {quiz.pass_score}%</div>
+                                 <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{quiz.questions?.length} Questions · Passing: {quiz.pass_score}%</div>
                                </div>
                             </div>
-                            <button className="btn btn-secondary btn-sm" disabled style={{ opacity: 0.6, borderRadius: 20 }}>
-                              Preview Only
+                            <div style={{ display: 'flex', gap: 8 }}>
+                              <button className="btn btn-secondary btn-sm" style={{ borderRadius: 20 }} onClick={() => setShowQuiz(v => !v)}>
+                                <FiEye size={13} /> {showQuiz ? 'Hide' : 'Preview'}
+                              </button>
+                              <button className="btn btn-danger btn-sm" style={{ borderRadius: 20 }} onClick={async () => {
+                                if (!confirm('Delete this quiz?')) return;
+                                try {
+                                  await quizzesAPI.delete(viewLesson.id);
+                                  setQuiz(null);
+                                  setShowQuiz(false);
+                                  showToast('Quiz deleted');
+                                  loadCourse();
+                                } catch (e) { showToast(e.message || 'Error deleting quiz', 'error'); }
+                              }}>
+                                <FiTrash2 size={13} /> Delete
+                              </button>
+                            </div>
+                          </div>
+                          {showQuiz && (
+                            <div style={{ marginTop: 16 }}>
+                              <QuizWidget quiz={quiz} onComplete={() => {}} />
+                            </div>
+                          )}
+                        </div>
+                      )}
+                      {/* No quiz yet — show add button */}
+                      {(!loadingFile && !quiz) && (
+                        <div className="card" style={{ padding: 20 }}>
+                          <h3 style={{ marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8, fontSize: '1.05rem', color: 'var(--text)' }}>
+                            <FiHelpCircle color="var(--text-dim)" /> Lesson Quiz
+                          </h3>
+                          <div style={{ padding: '20px', textAlign: 'center', background: 'var(--bg-soft)', borderRadius: 8, border: '1px dashed var(--border)' }}>
+                            <p style={{ color: 'var(--text-dim)', fontSize: '0.85rem', marginBottom: 12 }}>No quiz attached to this lesson yet.</p>
+                            <button className="btn btn-secondary btn-sm" style={{ borderRadius: 20 }} onClick={() => {
+                              setQForm({ lesson_id: viewLesson.id, title: 'Knowledge Check', pass_score: 70, questions: [{ text: '', options: ['', '', '', ''], correct_index: 0 }] });
+                              setShowAddQuiz(true);
+                            }}>
+                              <FiHelpCircle size={13} /> Add Quiz
                             </button>
                           </div>
                         </div>
@@ -876,6 +949,7 @@ export default function CourseDetail() {
             )}
           </div>
         ) : (
+          <>
           <div className="cd-layout">
             {/* Left: strip + player + materials */}
             <div className="cd-main">
@@ -1098,6 +1172,38 @@ export default function CourseDetail() {
               </div>
             </div>
           </div>
+          {/* Assignments / Assessments for this course */}
+          {courseAssignments.length > 0 && (
+            <div className="card" style={{ marginTop: 24 }}>
+              <h3 style={{ marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8, fontSize: '1rem' }}>
+                <FiClipboard size={16} color="var(--violet)" /> Assignments &amp; Assessments
+              </h3>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {courseAssignments.map(a => {
+                  const now = new Date();
+                  const due = a.due_date ? new Date(a.due_date) : null;
+                  const status = a.status || (due && due < now ? 'overdue' : 'upcoming');
+                  const statusColor = { overdue: 'red', due_today: 'amber', upcoming: 'blue', submitted: 'green', graded: 'violet' }[status] || 'gray';
+                  return (
+                    <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '12px 16px', border: '1px solid var(--border)', borderRadius: 10, background: 'var(--bg-soft)' }}>
+                      <div style={{ padding: 8, background: 'var(--violet-bg)', borderRadius: 8 }}>
+                        <FiClipboard size={18} color="var(--violet)" />
+                      </div>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontWeight: 600, fontSize: '0.9rem', color: 'var(--text)' }}>{a.title}</div>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 2 }}>
+                          {a.assignment_type} · {a.points} pts
+                          {due && <> · Due {due.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</>}
+                        </div>
+                      </div>
+                      <Badge color={statusColor}>{status.replace('_', ' ')}</Badge>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          </>
         )
       )}
 

@@ -361,7 +361,7 @@ export function QuizWidget({ quiz, onComplete }) {
   };
 
   const submit = () => {
-    const correct = quiz.questions.filter(q => answers[q.id] === q.correct).length;
+    const correct = quiz.questions.filter(q => answers[q.id] === q.correct_index).length;
     const score = Math.round((correct / total) * 100);
     setResult({ correct, total, score, passed: score >= 70 });
     setSubmitted(true);

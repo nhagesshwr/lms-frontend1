@@ -29,6 +29,12 @@ function getCachedOrPending(cacheKey) {
   return null;
 }
 
+function clearCacheFor(endpointPrefix) {
+  for (const key of requestCache.keys()) {
+    if (key.startsWith(endpointPrefix)) requestCache.delete(key);
+  }
+}
+
 // ─── Token / User helpers ─────────────────────────────────────────────────────
 export const getToken    = () => typeof window !== 'undefined' ? localStorage.getItem('lms_token')  : null;
 export const setToken    = (t) => localStorage.setItem('lms_token', t);
@@ -109,14 +115,17 @@ async function _refreshOnce() {
 
 // ─── Core JSON request ────────────────────────────────────────────────────────
 async function request(endpoint, options = {}) {
-  const cacheKey = getCacheKey(endpoint, options);
+  const { _noCache, ...fetchOptions } = options;
+  const cacheKey = getCacheKey(endpoint, fetchOptions);
 
-  // Return cached/pending result if available
-  const cached = getCachedOrPending(cacheKey);
-  if (cached) return cached;
+  // Return cached/pending result if available (skip if _noCache)
+  if (!_noCache) {
+    const cached = getCachedOrPending(cacheKey);
+    if (cached) return cached;
+  }
 
   const token   = getToken();
-  const headers = { 'Content-Type': 'application/json', ...options.headers };
+  const headers = { 'Content-Type': 'application/json', ...fetchOptions.headers };
   if (token) headers['Authorization'] = `Bearer ${token}`;
 
   // Create a new pending promise
@@ -124,7 +133,7 @@ async function request(endpoint, options = {}) {
     let res;
     try {
       res = await fetch(`${API_BASE}${endpoint}`, {
-        ...options,
+        ...fetchOptions,
         headers,
         signal: AbortSignal.timeout(TIMEOUT),
       });
@@ -143,7 +152,7 @@ async function request(endpoint, options = {}) {
         const newToken = await _refreshOnce();
         // Retry the original request with the new token
         res = await fetch(`${API_BASE}${endpoint}`, {
-          ...options,
+          ...fetchOptions,
           headers: { ...headers, 'Authorization': `Bearer ${newToken}` },
           signal: AbortSignal.timeout(TIMEOUT),
         });
@@ -172,8 +181,8 @@ async function request(endpoint, options = {}) {
 
   try {
     const data = await promise;
-    // Cache successful response
-    requestCache.set(cacheKey, { data, time: Date.now() });
+    // Cache successful response (skip if _noCache)
+    if (!_noCache) requestCache.set(cacheKey, { data, time: Date.now() });
     return data;
   } finally {
     pendingRequests.delete(cacheKey);
@@ -421,8 +430,9 @@ export const doubtsAPI = {
 
 // ─── Quizzes ──────────────────────────────────────────────────────────────────
 export const quizzesAPI = {
-  create:      (lessonId, data) => request(`/quizzes/lesson/${lessonId}`, { method: 'POST', body: JSON.stringify(data) }).catch(() => ({})),
-  getByLesson: (lessonId) => request(`/quizzes/lesson/${lessonId}`).catch(() => null),
+  create:      (lessonId, data) => request(`/quizzes/lesson/${lessonId}`, { method: 'POST', body: JSON.stringify(data) })
+    .then(res => { clearCacheFor(`/quizzes/lesson/${lessonId}`); return res; }),
+  getByLesson: (lessonId) => request(`/quizzes/lesson/${lessonId}`, { _noCache: true }).catch(() => null),
   delete:      (lessonId) => request(`/quizzes/lesson/${lessonId}`, { method: 'DELETE' }).catch(() => ({})),
   submit:      (quizId, answers) => request(`/quizzes/${quizId}/submit`, { method: 'POST', body: JSON.stringify({ answers }) }).catch(() => ({})),
   getAttempts: (quizId) => request(`/quizzes/${quizId}/attempts`).catch(() => []),
